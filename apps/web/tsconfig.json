@@ -1,0 +1,8 @@
+{
+  "extends": "@taxon/tsconfig/react.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] },
+    "types": ["vite/client", "node", "@testing-library/jest-dom/vitest"]
+  },
+  "include": ["src", "vite.config.ts", "vitest.setup.ts"]
+}

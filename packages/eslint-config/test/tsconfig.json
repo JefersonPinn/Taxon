@@ -1,0 +1,5 @@
+{
+  "extends": "@taxon/tsconfig/base.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["fixtures/**/*.ts"]
+}

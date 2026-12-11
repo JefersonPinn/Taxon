@@ -14,20 +14,33 @@ Se uma tarefa contrariar esses documentos, **pare e pergunte**. Não "resolva" a
 
 ```bash
 pnpm install
-docker compose up -d                # postgres16, redis7, minio, mailpit
-pnpm db:migrate && pnpm db:seed
+cp .env.example .env                # ajuste DATABASE_URL / TEST_DATABASE_URL
+pnpm db:migrate && pnpm db:seed     # (a partir da Fase 1)
 pnpm dev                            # api + web
 
 pnpm typecheck                      # tsc --noEmit em todos os pacotes
 pnpm lint                           # eslint + dependency-cruiser (fronteiras de camada)
-pnpm test                           # unit + integração (rápido; roda no pre-push)
+pnpm test                           # todos os testes (roda no pre-push)
 pnpm test:unit                      # vitest — domínio e shared, sem I/O
-pnpm test:int                       # vitest + Testcontainers (Postgres/Redis/MinIO reais)
-pnpm test:e2e                       # Playwright, fluxo completo
+pnpm test:int                       # vitest contra o Postgres local real (TEST_DATABASE_URL)
+pnpm test:e2e                       # Playwright, fluxo completo (Fase 7)
 pnpm test:mutation                  # Stryker em packages/shared e camadas de domínio
-pnpm test -- --filter <pacote> <arquivo>   # rodar um teste específico
-pnpm db:generate                    # gera migration Drizzle a partir do schema
+pnpm --filter <pacote> exec vitest run <arquivo>   # rodar um teste específico
+pnpm format                         # prettier
 ```
+
+### Ambiente local (sem Docker)
+Os serviços rodam **nativos no Windows**. Não use Docker nem WSL no ambiente local.
+
+| Serviço | Local | Observação |
+|---|---|---|
+| Node | **26 LTS** + pnpm 12 | `.node-version` |
+| TypeScript | **6.0.x fixado** | O `typescript-eslint` ainda não suporta o TS 7. Não atualize sem verificar |
+| PostgreSQL 16 | serviço Windows `postgresql-x64-16` | Banco `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com CREATEDB/CREATEROLE |
+| Redis | **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), serviço `Memurai` em `127.0.0.1:6379` | Licença só para desenvolvimento e teste. Instale a partir de um terminal **elevado** (ver PLANEJAMENTO §5.3) |
+| Storage de laudos | adapter de sistema de arquivos com regras WORM em dev | O object lock real é testado no CI e em staging com S3/MinIO (Fase 5) |
+
+O **CI (GitHub Actions)** usa containers (`postgres:16`) na máquina do GitHub e roda os mesmos testes.
 
 Antes de declarar uma tarefa concluída, rode `pnpm typecheck && pnpm lint && pnpm test` e informe o resultado real. Se algo falhar ou não tiver sido executado, diga isso explicitamente.
 
@@ -246,14 +259,14 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 | Tipo | Sufixo | Onde | I/O |
 |---|---|---|---|
 | Unitário | `*.spec.ts(x)` | ao lado do arquivo | nenhum |
-| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/` ou ao lado do adapter | Testcontainers reais |
+| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/` ou ao lado do adapter | Postgres local real (CI: container) |
 | Contrato/introspecção | `*.contract-spec.ts` | `apps/api/test/contract/` | app em memória + DB |
 | E2E | `*.e2e.ts` | `apps/web/e2e/` | stack completa |
 | Propriedade | `*.prop-spec.ts` | ao lado do arquivo | nenhum |
 
 - **Estrutura Arrange / Act / Assert**, com um comportamento por teste e nome em pt-BR descrevendo a regra.
 - Dados de teste vêm de **builders** (`anExamOrder().withItem(aHemograma()).inStatus('EM_ANALISE').build()`). Nada de objetos literais gigantes repetidos.
-- **Não use mock de banco.** Integração roda contra Postgres real (Testcontainers). Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
+- **Não use mock de banco.** Integração roda contra Postgres real (o local em dev; um container no CI), com um banco clonado de template por arquivo. Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
 - Testes são determinísticos: `FixedClock`, `SequentialIdGenerator` e chave de assinatura fixa. Não pode haver `sleep`. Para assíncrono, use espera por condição.
 - Testes são independentes de ordem e rodam em paralelo. Cada arquivo de integração recebe um banco clonado de template.
 - Toda regra listada na matriz do `PLANO_DE_TESTES.md` §4 tem um teste que referencia seu ID no nome do `describe` (ex.: `describe('[RN-RANGE-03] sem faixa → SEM_REFERENCIA')`).

@@ -35,7 +35,7 @@
 3. **O teste é a especificação executável.** Os nomes ficam em pt-BR e descrevem a regra de negócio. Cada regra do `PLANEJAMENTO.md` tem um ID e pelo menos um teste (§4).
 4. **Testar comportamento, não implementação.** As asserções olham saídas, estado persistido, eventos emitidos e erros com `code`. Não verificam chamadas internas.
 5. **Realismo onde importa:**
-   - banco, fila e storage são **reais** (Testcontainers) nos testes de integração;
+   - banco, fila e storage são **reais** nos testes de integração: serviços nativos no ambiente local (sem Docker) e containers no CI;
    - mocks e fakes ficam só nas **portas** de sistemas externos (e-mail, WhatsApp, KMS, relógio).
 6. **Determinismo:** relógio fixo, IDs sequenciais, chave de assinatura fixa, nenhum `sleep`, nenhuma dependência de ordem ou de rede externa.
 7. **Guardiões automáticos:** invariantes transversais (isolamento de tenant, permissão por endpoint, append-only, RLS) são verificados por testes que **introspectam** o código e o banco. Tabela ou endpoint novo é coberto automaticamente, e o teste falha se a regra for esquecida.
@@ -48,14 +48,14 @@
 | Finalidade | Ferramenta | Observações |
 |---|---|---|
 | Runner unit/integração (api, shared, web) | **Vitest** | API Nest com `unplugin-swc` (decorators e metadata); `pool: 'forks'` na integração |
-| Banco, Redis e storage reais | **Testcontainers** (`@testcontainers/postgresql`, `redis`, `minio`) | Postgres 16 com as mesmas extensões de produção |
+| Banco, Redis e storage reais | **Local:** PostgreSQL 16 nativo e Memurai (compatível com Redis 7.2), ambos serviços do Windows. **CI:** service containers do GitHub Actions | Postgres 16 com as mesmas extensões de produção. Sem Docker no ambiente local |
 | HTTP | **Supertest** sobre `INestApplication` | |
 | Propriedades | **fast-check** | Integrado ao Vitest |
 | Mutação | **Stryker** (`@stryker-mutator/vitest-runner`) | Incremental no PR, completo no nightly |
 | Front: componentes | **Testing Library** + `@testing-library/user-event` + **jsdom** | |
 | Front: mocks de API | **MSW** | Handlers gerados a partir dos schemas Zod compartilhados |
 | Acessibilidade | **axe-core** (`vitest-axe`, `@axe-core/playwright`) | Zero violações sérias ou críticas |
-| E2E | **Playwright** | Stack completa via docker compose; trace em falha |
+| E2E | **Playwright** | Stack completa (serviços locais ou do CI); trace em falha |
 | Regressão visual de PDF | Playwright + `pdf-to-img` + `toMatchSnapshot` | Comparação por pixel com limiar |
 | Carga (smoke) | **k6** | Fase 8 |
 | Fronteiras de camada | **dependency-cruiser** | Regra de arquitetura como teste estático |
@@ -69,7 +69,7 @@
 |---|---|---|---|---|---|
 | **Unitário** | `*.spec.ts(x)` | Funções puras de `packages/shared`, entidades, VOs, máquinas de estado, casos de uso com fakes de portas | Nenhum | < 5 ms/teste; suíte < 30 s | watch, pre-commit, CI |
 | **Propriedade** | `*.prop-spec.ts` | Invariantes de range, formula, money, canonical JSON, state machine | Nenhum | suíte < 60 s (`numRuns` 200 local, 2000 nightly) | CI, nightly |
-| **Integração** | `*.int-spec.ts` | Casos de uso com DB real, repositórios, triggers, RLS, workers, outbox, PDF, storage | Testcontainers | suíte < 5 min (paralela) | pre-push, CI |
+| **Integração** | `*.int-spec.ts` | Casos de uso com DB real, repositórios, triggers, RLS, workers, outbox, PDF, storage | Postgres real (local / container no CI) | suíte < 5 min (paralela) | pre-push, CI |
 | **Contrato / guardião** | `*.contract-spec.ts` | Introspecção de rotas, schema e permissões; matriz endpoint × permissão × tenant | App + DB | < 3 min | CI |
 | **Componente (web)** | `*.spec.tsx` | Componentes e telas com MSW | jsdom | < 60 s | CI |
 | **E2E** | `*.e2e.ts` | Jornadas completas no navegador | Stack completa | < 10 min | CI (PR para main), nightly |
@@ -246,7 +246,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 
 ## 5. Testes de banco de dados
 
-Os testes de banco são escritos **antes** do schema da Fase 1. Rodam contra o Postgres do Testcontainers com as migrations reais aplicadas, conectando com o papel `taxon_app`, que é o mesmo da produção, e não como superuser.
+Os testes de banco são escritos **antes** do schema da Fase 1. Rodam contra o Postgres real (o local em dev, o container no CI), num banco clonado de template com as migrations reais aplicadas, conectando com o papel `taxon_app`, que é o mesmo da produção, e não como superuser.
 
 **Helpers:**
 - `withTenant(tenantId, fn)`: abre a transação e executa `SET LOCAL app.tenant_id`.
@@ -349,14 +349,14 @@ São Playwright contra a stack completa (api, web, workers, Postgres, Redis, Min
 ## 11. Infraestrutura de teste
 
 ### 11.1 Banco por arquivo de teste (rápido e isolado)
-- O **global setup** sobe 1 container Postgres, aplica todas as migrations num banco `taxon_template` e cria os papéis.
+- O **global setup** conecta no servidor apontado por `TEST_DATABASE_URL` (o Postgres local em dev; o service container no CI), recria o banco `taxon_template`, aplica todas as migrations e cria os papéis.
 - Cada arquivo de integração executa `CREATE DATABASE test_<worker>_<n> TEMPLATE taxon_template`, o que leva cerca de 50–150 ms, e conecta como `taxon_app`.
 - O banco é descartado no `afterAll`.
 - Não usamos truncate nem rollback para limpar. Tabelas append-only não aceitam limpeza, e muitos testes precisam de várias transações reais (concorrência, outbox).
 
 ### 11.2 Outros serviços
-- **Redis:** 1 container; cada arquivo usa um prefixo de fila exclusivo.
-- **MinIO:** 1 container com bucket de object lock; prefixo por arquivo.
+- **Redis:** o Memurai local ou o service container `redis:7` no CI; cada arquivo usa um prefixo de fila exclusivo.
+- **Storage:** em dev e na integração local, o adapter de sistema de arquivos aplica as regras WORM (sem sobrescrita nem exclusão). O object lock real (RN-REP-04) roda num job do CI com MinIO ou S3 em container.
 - **E-mail:** o adapter SMTP aponta para o Mailpit nos E2E; na integração, usa o `FakeEmailChannel`, que guarda as mensagens em memória.
 - **KMS / assinatura:** `FakeKms` com par de chaves Ed25519 fixo (fixture comitada, só para teste).
 - **PDF:** a integração usa Playwright real (Chromium do container de CI); os unitários usam o `FakePdfRenderer`, que devolve o HTML como bytes.
@@ -432,7 +432,7 @@ PR / push
 │   ├─ lint                 (eslint + vitest/playwright plugins + dependency-cruiser)
 │   └─ test:trace           (todo ID da matriz tem teste)
 ├─ 3. test:unit + prop      (com cobertura)                       ── gate cobertura
-├─ 4. test:int + contract   (Testcontainers, sharding por arquivo) ── gate cobertura
+├─ 4. test:int + contract   (Postgres service container, sharding por arquivo) ── gate cobertura
 ├─ 5. test:web              (componentes + axe)
 ├─ 6. test:mutation (incremental)                                 ── gate mutation ≥ 80
 ├─ 7. build api/web + docker images
@@ -458,7 +458,7 @@ Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada.
 
 | Fase | Primeiros testes (Red) | Depois (Green) |
 |---|---|---|
-| **0 — Fundação** | Teste-sentinela de cada pacote (`shared`: função trivial; `api`: `GET /health` dá 200 via Supertest; `web`: renderizar o App); teste do lint que falha com `.only` (fixture); config do Testcontainers subindo o Postgres | Monorepo, configs, CI |
+| **0 — Fundação** | Teste-sentinela de cada pacote (`shared`: função trivial; `api`: `GET /health` dá 200 via Supertest; `web`: renderizar o App); teste do lint que falha com `.only` (fixture); fixtures de violação de camada (dependency-cruiser); sentinela do Postgres de teste (versão ≥ 16 e extensões) | Monorepo, configs, CI |
 | **1 — Schema** | §5 inteiro: guardião de tenancy (RN-TEN-05), cross-tenant FK (RN-TEN-02), RLS (RN-TEN-03), append-only (RN-AUD-01, RN-REP-05), EXCLUDE de faixas (RN-RANGE-01), CHECKs, trava de resultado (RN-RES-03), lote fechado (RN-BIL-04), UNIQUE do faturamento (RN-BIL-03), cadeia de hash (RN-AUD-06) | Schema Drizzle + migrations SQL |
 | **2 — Identidade e acesso** | `can()` em unit (RN-PRM-03..06, 08) → guardião de rotas (RN-PRM-01) → matriz 401/403/404 (RN-PRM-02, RN-TEN-04) → login, refresh, MFA, step-up (RN-IDN-*) → auditoria (RN-AUD-02..05) | Auth, guards, TenantContext, AuditService |
 | **3 — Cadastros** | `selectRange`/`classify` unit + prop (RN-RANGE-03..09) → DSL de fórmula (RN-FORM-*) → integração dos CRUDs com isolamento (RN-CAT-*, RN-PAT-*, RN-LGPD-01, 02) | shared/range, shared/formula, módulos de cadastro |

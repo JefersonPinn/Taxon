@@ -240,7 +240,8 @@ taxon/
 │  ├─ shared/              # Zod schemas, enums, DTOs, permission catalog, range calc, formula DSL
 │  ├─ tsconfig/            # bases strict
 │  └─ eslint-config/
-├─ docker-compose.yml      # postgres16, redis7, minio, mailpit
+├─ tools/architecture/     # testes das fronteiras de camada (dependency-cruiser + fixtures)
+├─ .github/workflows/ci.yml
 ├─ turbo.json
 └─ pnpm-workspace.yaml
 ```
@@ -255,13 +256,21 @@ taxon/
 | Auth | Access JWT de 15 min + refresh token rotativo (cookie httpOnly, SameSite=strict), argon2id, TOTP | MFA obrigatório para quem tem `report.sign`, `report.amend` ou `billing.manage`. |
 | Eventos | **Transactional outbox** (`domain_events`) → relay → BullMQ | Nenhuma notificação se perde nem é enviada para uma transação revertida. |
 | PDF | Playwright (Chromium headless) num worker separado, renderizando HTML/CSS próprio | Fidelidade tipográfica; isola o processo pesado. |
-| Storage | S3-compatível (MinIO em dev) com Object Lock | WORM para laudos (§4.4). |
+| Storage | S3-compatível com Object Lock em produção; adapter de sistema de arquivos com regras WORM em dev | WORM para laudos (§4.4). A edição comunitária do MinIO não distribui mais binários prontos. |
 | Datas | Sempre `timestamptz`, gravadas em UTC pelo **servidor** (`now()` do banco); exibidas em `America/Sao_Paulo` ou no fuso do tenant | ALCOA: Contemporâneo. |
 | Dinheiro | `numeric(12,2)` no banco, string/decimal no transporte (nunca float) | Precisão. |
 | Validação | Zod em `packages/shared`, usado no front (RHF) e no back (pipe Nest) | Fonte única. |
 
 ### 5.3 Infra local
-`docker compose up` sobe Postgres 16 (com `btree_gist`, `citext`, `pgcrypto`), Redis 7, MinIO (com bucket de object lock) e Mailpit. Scripts disponíveis: `pnpm db:migrate`, `pnpm db:seed` (tenant demo, perfis-modelo, espécies comuns e um hemograma canino/felino de exemplo) e `pnpm dev`.
+**Sem Docker nem WSL** (decisão de 2026-12-10). Os serviços rodam nativos no Windows:
+- PostgreSQL 16, como serviço do Windows, com `btree_gist`, `citext` e `pgcrypto`;
+- Redis via **Memurai Developer** (compatível com Redis 7.2.5), como serviço do Windows em `127.0.0.1:6379`.
+  - **Atenção ao instalar:** o MSI do Memurai precisa ser iniciado **a partir de um processo já elevado** (terminal "Executar como administrador"). Iniciado de um terminal comum (por exemplo `winget install` sem elevação), as custom actions do instalador rodam com o token filtrado do usuário. Elas tentam extrair arquivos em `C:\Windows\Installer`, recebem acesso negado (`SFXCA: Failed to create temp directory. Error code 5`) e a instalação aborta com o erro 1603.
+  - Comando que funciona, num terminal elevado: `msiexec /i Memurai-Developer-v4.1.2.msi /qn`;
+- storage em sistema de arquivos com regras WORM;
+- e-mail com Mailpit nativo (Fase 6).
+
+O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS, pnpm 12 e TypeScript 6.0 fixado, porque o `typescript-eslint` ainda não suporta o TS 7. Scripts: `pnpm db:migrate`, `pnpm db:seed` (tenant demo, perfis-modelo, espécies comuns e um hemograma canino/felino de exemplo) e `pnpm dev`.
 
 ---
 
@@ -788,7 +797,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 - `apps/api`: NestJS com config (Zod para env), logger estruturado (pino), healthcheck.
 - `apps/web`: Vite, React, Tailwind, shadcn/ui (tema claro de alto contraste, utilitário `num`), Router, TanStack Query.
 - `packages/shared`: esqueleto de enums e catálogo de permissões.
-- `docker-compose.yml` e CI do GitHub Actions (typecheck, lint, test com Postgres e Redis em service containers).
+- Serviços locais nativos (PostgreSQL 16) e CI do GitHub Actions (formatação, typecheck, lint, test, com Postgres em service container).
 
 **Aceite:** `pnpm dev` sobe api e web; o CI passa; `pnpm typecheck` passa.
 
