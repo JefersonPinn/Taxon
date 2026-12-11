@@ -112,6 +112,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-PRM-06 | Acúmulo de perfis | Usuário com Técnico + RT + Gerente pode executar as permissões de todos; a auditoria registra **todos os perfis concedentes** da permissão usada | U, I |
 | RN-PRM-07 | Assinatura exige credencial | `report.sign` sem credencial dá `CREDENTIAL_REQUIRED`; credencial não verificada, expirada ou inativa também é recusada | U, I |
 | RN-PRM-08 | `can()` compartilhado é consistente | Mesma tabela de casos executada contra `can` do shared (front) e o guard (back) | U, C |
+| RN-PRM-09 | Catálogo de permissões sincronizado | O seed grava na tabela `permissions` exatamente o catálogo de `packages/shared`, é idempotente e corrige flags alteradas; um código no banco fora do catálogo interrompe a sincronização (remover permissão exige migration explícita) | I |
 
 ### 4.3 Catálogo e faixas (CAT, RANGE, FORM)
 | ID | Regra | Casos de teste | Nível |

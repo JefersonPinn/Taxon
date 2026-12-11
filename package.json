@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
+    "db:migrate": "pnpm --filter @taxon/shared build && pnpm --filter @taxon/api db:migrate",
+    "db:seed": "pnpm --filter @taxon/shared build && pnpm --filter @taxon/api db:seed",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && pnpm lint:deps",
     "lint:deps": "depcruise apps packages --config .dependency-cruiser.cjs",
