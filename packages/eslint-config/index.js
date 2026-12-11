@@ -89,7 +89,10 @@ export function taxon({ tsconfigRootDir, decorators = false }) {
         ...vitest.configs.recommended.rules,
         'vitest/no-focused-tests': 'error',
         'vitest/no-disabled-tests': 'error',
-        'vitest/expect-expect': 'error',
+        'vitest/expect-expect': [
+          'error',
+          { assertFunctionNames: ['expect', 'expect*', 'assertType'] },
+        ],
         'vitest/no-commented-out-tests': 'error',
         'vitest/valid-title': 'error',
       },

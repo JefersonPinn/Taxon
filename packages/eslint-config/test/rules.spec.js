@@ -37,6 +37,22 @@ describe('regras de lint do Taxon', () => {
     expect(regras).toContain('vitest/expect-expect');
   });
 
+  it('aceita expectTypeOf como asserção (testes de tipo)', async () => {
+    const regras = await lint(
+      "import { it, expectTypeOf } from 'vitest';\nit('x', () => { expectTypeOf<1>().toEqualTypeOf<1>(); });\n",
+      'fixtures/exemplo.spec.ts',
+    );
+    expect(regras).not.toContain('vitest/expect-expect');
+  });
+
+  it('aceita helpers de asserção nomeados expect* (ex.: expectDbError)', async () => {
+    const regras = await lint(
+      "import { it } from 'vitest';\ndeclare function expectDbError(p: Promise<unknown>): Promise<void>;\nit('x', async () => { await expectDbError(Promise.resolve()); });\n",
+      'fixtures/exemplo.spec.ts',
+    );
+    expect(regras).not.toContain('vitest/expect-expect');
+  });
+
   it('bloqueia uso de any', async () => {
     const regras = await lint('export const valor: any = 1;\n', 'fixtures/exemplo.ts');
     expect(regras).toContain('@typescript-eslint/no-explicit-any');
