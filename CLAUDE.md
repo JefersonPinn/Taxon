@@ -138,64 +138,48 @@ O domínio e os casos de uso **nunca** chamam diretamente `new Date()`, `Date.no
 
 ## 6. Regras inegociáveis do domínio
 
-Estas regras têm testes automatizados obrigatórios. Uma violação é um bug de severidade máxima.
+Como as regras de domínio do `PLANEJAMENTO.md` se traduzem em código. A regra de negócio em si (quais tabelas, quais campos, quais transições) vive no PLANEJAMENTO; aqui fica como implementá-la e o que nunca fazer. Estas convenções têm testes automatizados obrigatórios; uma violação é um bug de severidade máxima.
 
-### 6.1 Multi-tenancy
+### 6.1 Multi-tenancy (PLANEJAMENTO §6 e §7)
 - O `tenant_id` vem **exclusivamente** do JWT, via `TenantContext` (AsyncLocalStorage). Ele nunca é lido de path, query ou body.
-- Toda query roda dentro de uma transação que executa `SET LOCAL app.tenant_id`, e o RLS fica ativo. O papel de banco da aplicação (`taxon_app`) não tem `BYPASSRLS`.
-- **Toda tabela de domínio nova** precisa ter:
-  1. `tenant_id uuid not null`;
-  2. PK `(tenant_id, id)`;
-  3. FKs compostas `(tenant_id, x_id)`;
-  4. política de RLS;
-  5. entrada no teste de introspecção de schema.
-
-  O teste de introspecção falha se faltar algum desses itens.
+- Toda query roda dentro de uma transação que executa `SET LOCAL app.tenant_id`, com RLS ativo. O papel de banco da aplicação nunca recebe `BYPASSRLS`.
+- Toda tabela de domínio nova segue as convenções de tabela do PLANEJAMENTO §7 e entra no catálogo do guardião de schema (`apps/api/src/core/db/catalog.ts`); o guardião falha se faltar algum item.
 - Os repositórios recebem o `TenantContext`. Não existe método "buscar por id" sem tenant.
 
-### 6.2 Permissões
+### 6.2 Permissões (PLANEJAMENTO §6)
 - Todo endpoint declara `@RequirePermission(code, resourceResolver?)` **ou** `@Public()`. Um teste de introspecção de rotas falha para endpoints sem declaração.
 - Use apenas códigos do catálogo em `packages/shared`. Nunca use string solta.
-- **Não existe "papel ativo".** A autorização é sempre por permissão e escopo (`TENANT`, `LAB_UNIT`, `CLINIC`, `CLINIC_BRANCH`).
-- `report.sign` e `report.amend` exigem permissão, credencial profissional ativa e verificada, MFA e reautenticação recente (step-up ≤ 5 min).
+- **Não existe "papel ativo".** A autorização é sempre por permissão e escopo.
+- Requisitos extras de permissão (credencial, MFA, step-up — PLANEJAMENTO §6.2) são verificados num guard dedicado, nunca dentro do caso de uso ou do controller.
 - O front usa `can(permission, resource)` só para UX. A **segurança é sempre do backend**.
 
-### 6.3 Mudanças de estado e auditoria (ALCOA++)
-- Toda mutação de dado de domínio passa por um caso de uso que, **na mesma transação**:
-  1. aplica a regra;
-  2. grava em `audit_logs`, com `permission_used`, `granting_profiles`, `scope_used`, `old_data`/`new_data` e `reason` quando exigido;
-  3. grava em `domain_events` (outbox) quando houver efeito externo.
-
-  Se a auditoria falhar, a operação inteira faz rollback.
+### 6.3 Mudanças de estado e auditoria (PLANEJAMENTO §8 e §13)
+- Toda mutação de dado de domínio passa por um caso de uso que, **na mesma transação**, aplica a regra, grava `audit_logs` (campos: PLANEJAMENTO §6.5 e §7.9) e grava `domain_events` (outbox) quando houver efeito externo. Se a auditoria falhar, a operação inteira faz rollback.
 - Status de pedido, item, amostra e lote **só mudam pelo `StateMachineService`**, usando as tabelas declarativas em `packages/shared`. Nunca grave `status` direto.
 - O agregado alterado é travado com `SELECT … FOR UPDATE`.
-- O motivo é obrigatório em cancelamento, rejeição, devolução e retificação, validado no schema Zod e no domínio.
+- Quando uma transição exige motivo (PLANEJAMENTO §8), ele é validado no schema Zod **e** no domínio.
 
-### 6.4 Imutabilidade
-- **Append-only** (sem `UPDATE`/`DELETE` em código; trigger e `REVOKE` no banco): `audit_logs`, `access_logs`, `lab_reports`, `lab_report_artifacts`, `sample_custody_events`, `critical_communications`, `notifiable_disease_reports`, `contact_consents`, `support_access_grants`.
-- **Imutáveis condicionalmente:**
-  - `exam_results` com `is_locked = true`;
-  - `billing_batches` com status `CLOSED`;
-  - `reference_ranges` e `price_table_items`, em que só se fecha a vigência (`valid_to`) e uma alteração cria uma nova linha.
-- Corrigir laudo = **nova versão** (`version_number + 1`), com `amendment_reason` e nova `revision` dos resultados. A versão anterior nunca é alterada.
-- **Snapshots:** preço no item (na criação); faixa, unidade, metodologia, idade, sexo e espécie no resultado; cabeçalho, credencial do RT e conteúdo canônico no laudo. **Leitura de laudo nunca consulta cadastros vivos**, só o snapshot.
+### 6.4 Imutabilidade (PLANEJAMENTO §7, §10.5 e §13.1)
+- Tabelas marcadas **(AO)** no PLANEJAMENTO §7: nunca `UPDATE`/`DELETE` em código. Tabelas **(IM)**: nunca alterar depois da condição; mudança de vigência fecha `valid_to` e cria nova linha.
+- Corrigir laudo é sempre criar nova versão (PLANEJAMENTO §10.5); a versão anterior nunca é tocada.
+- Os dados congelados (snapshots) são gravados no momento definido pelo PLANEJAMENTO §7 e §10. **Leitura de laudo nunca consulta cadastros vivos**, só o snapshot.
 
-### 6.5 Faixas de referência
+### 6.5 Faixas de referência e fórmulas (PLANEJAMENTO §9)
 - Use somente `selectRange` e `classify` de `packages/shared/range`. Não reimplemente essa lógica no front nem no back.
 - Sem faixa aplicável o resultado é `SEM_REFERENCIA`. **Nunca** use faixa de outra espécie e nunca invente um fallback.
 - Fórmulas de analitos calculados passam só pelo parser da DSL em `packages/shared/formula`. **`eval`, `new Function` e libs de expressão genéricas são proibidos.**
 
-### 6.6 Dados pessoais (LGPD)
-- Nunca logue dados pessoais. Isso inclui nome do tutor, telefone, e-mail, conteúdo de resultado e tokens. O pino aplica `redact` e há um teste que captura os logs e verifica.
-- Os dados pessoais do tutor são cifrados em campo com a chave do tenant e nunca aparecem em claro no `audit_logs`.
-- QR codes, tokens de requisição e de verificação são **opacos** e não carregam dado pessoal nem ID sequencial.
-- Notificações externas (e-mail, WhatsApp) levam apenas aviso e link autenticado, **nunca o resultado**.
-- Colete só o necessário. Um campo pessoal novo exige justificativa no PR e atualização do `PLANEJAMENTO.md` §4.
+### 6.6 Dados pessoais (PLANEJAMENTO §4.1)
+- Nunca logue dados pessoais, conteúdo de resultado ou tokens. O pino aplica `redact` e há um teste que captura os logs e verifica.
+- Dado pessoal do tutor só é gravado cifrado (inclusive em `audit_logs`), pela porta de criptografia com a chave do tenant.
+- QR codes e tokens são **opacos**: nunca carregam dado pessoal nem ID sequencial.
+- Notificações externas levam apenas aviso e link autenticado, **nunca o resultado**.
+- Campo pessoal novo exige justificativa no PR e atualização do PLANEJAMENTO §4.
 
-### 6.7 Datas
-- No banco, sempre `timestamptz` em UTC. A exibição usa o fuso do tenant (padrão `America/Sao_Paulo`).
-- A data de coleta é **declarada** pela clínica e marcada como tal. Recebimento, assinatura e auditoria usam o horário do servidor.
-- A idade do paciente é calculada na data da coleta e congelada.
+### 6.7 Datas (PLANEJAMENTO §3, §5.2 e §13.2)
+- No banco, sempre `timestamptz` em UTC. A exibição usa o fuso do tenant.
+- Horários de recebimento, assinatura e auditoria vêm do servidor/banco; datas declaradas pela clínica são gravadas e exibidas como declaradas.
+- Valores derivados de data (ex.: idade do paciente) são calculados no momento definido pelo PLANEJAMENTO e congelados no snapshot.
 
 ---
 
