@@ -6,3 +6,10 @@ export class MfaRequiredError extends DomainError {
     super('MFA_REQUIRED', 'FORBIDDEN', 'Esta ação exige autenticação em dois fatores.');
   }
 }
+
+/** Falta reautenticação recente, ou ela passou de 5 minutos (RN-IDN-05). */
+export class StepUpRequiredError extends DomainError {
+  constructor() {
+    super('STEP_UP_REQUIRED', 'FORBIDDEN', 'Confirme o código do autenticador para continuar.');
+  }
+}

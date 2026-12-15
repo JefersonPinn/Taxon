@@ -19,6 +19,13 @@ export class InvalidLoginStepError extends DomainError {
   }
 }
 
+/** Rota que exige o access token atual (ex.: step-up) chamada sem um válido. */
+export class SessionRequiredError extends DomainError {
+  constructor() {
+    super('UNAUTHENTICATED', 'UNAUTHENTICATED', 'Sessão inválida. Entre novamente.');
+  }
+}
+
 export class NoActiveMembershipError extends DomainError {
   constructor() {
     super('NO_ACTIVE_MEMBERSHIP', 'FORBIDDEN', 'Usuário sem vínculo ativo com laboratório.');

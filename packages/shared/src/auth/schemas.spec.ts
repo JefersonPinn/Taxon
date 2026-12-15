@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   loginRequestSchema,
   mfaVerifyRequestSchema,
+  stepUpRequestSchema,
   switchTenantRequestSchema,
 } from './schemas.js';
 
@@ -26,6 +27,15 @@ describe('schemas de entrada do login', () => {
 
   it.each(['1234567', 'a123456', '123456a'])('recusa código de MFA %s', (code) => {
     expect(mfaVerifyRequestSchema.safeParse({ token: 't', code }).success).toBe(false);
+  });
+
+  it.each([
+    ['123456', true],
+    ['12345', false],
+    ['1234567', false],
+    ['a12345', false],
+  ] as const)('step-up com código %s é %s', (code, valido) => {
+    expect(stepUpRequestSchema.safeParse({ code }).success).toBe(valido);
   });
 
   it('troca de tenant exige tenantId uuid; token de seleção é opcional', () => {

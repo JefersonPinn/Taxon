@@ -4,6 +4,7 @@ import { LoginUseCase } from './application/login.use-case.js';
 import { LogoutUseCase } from './application/logout.use-case.js';
 import { RefreshSessionUseCase } from './application/refresh-session.use-case.js';
 import { SessionIssuer } from './application/session-issuer.js';
+import { StepUpUseCase } from './application/step-up.use-case.js';
 import { SwitchTenantUseCase } from './application/switch-tenant.use-case.js';
 import { VerifyMfaUseCase } from './application/verify-mfa.use-case.js';
 import { SESSION_STORE, USER_ACCOUNTS, USER_MEMBERSHIPS } from './domain/ports.js';
@@ -26,6 +27,7 @@ import { AuthController } from './interface/auth.controller.js';
     SwitchTenantUseCase,
     RefreshSessionUseCase,
     LogoutUseCase,
+    StepUpUseCase,
   ],
 })
 export class IdentityModule {}

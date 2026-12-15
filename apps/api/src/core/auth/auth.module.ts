@@ -10,6 +10,7 @@ import { PermissionRequirementsGuard } from './permission-requirements.guard.js'
 import { PermissionGuard } from './permission.guard.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
 import { StepTokenService } from './step-token.service.js';
+import { StepUpTokenService } from './step-up-token.service.js';
 import { Totp } from './totp.js';
 
 /**
@@ -32,6 +33,12 @@ import { Totp } from './totp.js';
         new StepTokenService(config.jwtPrivateKey, clock),
     },
     {
+      provide: StepUpTokenService,
+      inject: [APP_CONFIG, CLOCK],
+      useFactory: (config: AppConfig, clock: Clock) =>
+        new StepUpTokenService(config.jwtPrivateKey, clock),
+    },
+    {
       provide: SecretCipher,
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => new SecretCipher(config.mfaEncryptionKey),
@@ -43,6 +50,13 @@ import { Totp } from './totp.js';
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: PermissionRequirementsGuard },
   ],
-  exports: [AccessTokenService, StepTokenService, SecretCipher, PasswordHasher, Totp],
+  exports: [
+    AccessTokenService,
+    StepTokenService,
+    StepUpTokenService,
+    SecretCipher,
+    PasswordHasher,
+    Totp,
+  ],
 })
 export class AuthModule {}

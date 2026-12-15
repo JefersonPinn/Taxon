@@ -6,6 +6,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AccessTokenService } from '../../src/core/auth/access-token.service.js';
 import { AuthModule } from '../../src/core/auth/auth.module.js';
+import { StepUpTokenService } from '../../src/core/auth/step-up-token.service.js';
 import { APP_CONFIG } from '../../src/core/config/config.js';
 import { CoreModule } from '../../src/core/core.module.js';
 import { syncPermissions } from '../../src/core/db/seed/sync-permissions.js';
@@ -27,6 +28,7 @@ describe('matriz de autenticação e autorização por rota', () => {
   let f: DbFixtures;
   let app: INestApplication<Server>;
   let tokens: AccessTokenService;
+  let stepUps: StepUpTokenService;
   let tenantA: string;
   let tenantB: string;
   let unidadeA: string;
@@ -70,12 +72,19 @@ describe('matriz de autenticação e autorização por rota', () => {
   /** Parâmetros de path apontam para um recurso do próprio tenant A. */
   const preencher = (path: string) => path.replaceAll(/:\w+/g, unidadeA);
 
-  const chamar = (rota: Pick<RouteInfo, 'method' | 'path'>, token?: string) => {
+  const chamar = (rota: Pick<RouteInfo, 'method' | 'path'>, token?: string, stepUp?: string) => {
     const req = request(app.getHttpServer())[
       rota.method.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete'
     ](preencher(rota.path));
+    if (stepUp !== undefined) {
+      req.set('X-Step-Up-Token', stepUp);
+    }
     return token === undefined ? req : req.set('Authorization', `Bearer ${token}`);
   };
+
+  /** Reautenticação recente, para as permissões que exigem step-up (RN-IDN-05). */
+  const stepUpSeExigido = async (code: PermissionCode, u: Usuario) =>
+    findPermission(code).requiresStepUp ? await stepUps.issue(u) : undefined;
 
   beforeAll(async () => {
     db = await createTestDatabase();
@@ -86,6 +95,7 @@ describe('matriz de autenticação e autorização por rota', () => {
     unidadeA = await f.labUnit(tenantA);
     unidadeB = await f.labUnit(tenantB);
     tokens = new AccessTokenService(TEST_JWT_PRIVATE_KEY, new SystemClock());
+    stepUps = new StepUpTokenService(TEST_JWT_PRIVATE_KEY, new SystemClock());
 
     const ref = await Test.createTestingModule({
       imports: [CoreModule, AuthModule, AuthFixtureModule],
@@ -145,8 +155,12 @@ describe('matriz de autenticação e autorização por rota', () => {
     it('toda rota responde 200 a quem tem a permissão exigida', async () => {
       const resultados = await Promise.all(
         rotasComPermissao.map(async (r) => {
-          const { token } = await usuario(tenantA, [r.permission.code]);
-          return { rota: `${r.method} ${r.path}`, status: (await chamar(r, token)).status };
+          const u = await usuario(tenantA, [r.permission.code]);
+          const stepUp = await stepUpSeExigido(r.permission.code, u);
+          return {
+            rota: `${r.method} ${r.path}`,
+            status: (await chamar(r, u.token, stepUp)).status,
+          };
         }),
       );
 
@@ -206,6 +220,30 @@ describe('matriz de autenticação e autorização por rota', () => {
 
       const resposta = await chamar({ method: 'GET', path: '/fx/faturamento' }, u.token);
       expect(resposta.body).toMatchObject({ code: 'MFA_REQUIRED' });
+    });
+  });
+
+  describe('[RN-IDN-05] step-up exigido por permissão', () => {
+    it('toda rota cuja permissão exige step-up responde 403 STEP_UP_REQUIRED sem ele', async () => {
+      const comStepUp = rotasComPermissao.filter(
+        (r) => findPermission(r.permission.code).requiresStepUp,
+      );
+      const resultados = await Promise.all(
+        comStepUp.map(async (r) => {
+          const { token } = await usuario(tenantA, [r.permission.code]);
+          const resposta = await chamar(r, token);
+          return {
+            rota: `${r.method} ${r.path}`,
+            status: resposta.status,
+            code: (resposta.body as { code?: string }).code,
+          };
+        }),
+      );
+
+      expect(comStepUp.length).toBeGreaterThan(0);
+      expect(resultados.filter((r) => r.status !== 403 || r.code !== 'STEP_UP_REQUIRED')).toEqual(
+        [],
+      );
     });
   });
 

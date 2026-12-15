@@ -15,6 +15,10 @@ export const mfaVerifyRequestSchema = z.object({
 });
 export type MfaVerifyRequest = z.infer<typeof mfaVerifyRequestSchema>;
 
+/** Reautenticação no ato com o código do autenticador (PLANEJAMENTO §6.2). */
+export const stepUpRequestSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+export type StepUpRequest = z.infer<typeof stepUpRequestSchema>;
+
 export const switchTenantRequestSchema = z.object({
   tenantId: z.uuid(),
   /** Presente logo após o login com vários vínculos; ausente na troca com access token. */

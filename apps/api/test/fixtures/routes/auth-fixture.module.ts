@@ -50,6 +50,12 @@ class AuthFixtureController {
     return 'ok';
   }
 
+  @Get('assinatura')
+  @RequirePermission('report.sign')
+  assinatura(): string {
+    return 'ok';
+  }
+
   @Get('unidades/:id')
   @RequirePermission('order.read', UnidadeResolver)
   unidade(@Param('id') id: string): string {

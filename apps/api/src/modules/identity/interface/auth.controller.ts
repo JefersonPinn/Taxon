@@ -2,9 +2,11 @@ import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import {
   loginRequestSchema,
   mfaVerifyRequestSchema,
+  stepUpRequestSchema,
   switchTenantRequestSchema,
   type LoginRequest,
   type MfaVerifyRequest,
+  type StepUpRequest,
   type SwitchTenantRequest,
 } from '@taxon/shared';
 import type { Request, Response } from 'express';
@@ -14,6 +16,7 @@ import { LoginUseCase } from '../application/login.use-case.js';
 import { LogoutUseCase } from '../application/logout.use-case.js';
 import { RefreshSessionUseCase } from '../application/refresh-session.use-case.js';
 import type { AuthResult, ClientInfo } from '../application/session-issuer.js';
+import { StepUpUseCase } from '../application/step-up.use-case.js';
 import { SwitchTenantUseCase } from '../application/switch-tenant.use-case.js';
 import { VerifyMfaUseCase } from '../application/verify-mfa.use-case.js';
 import { REFRESH_TTL_SECONDS } from '../infrastructure/pg-session-store.js';
@@ -36,7 +39,7 @@ const cliente = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.get(
 
 /**
  * Rotas de login: públicas por natureza — cada uma autentica pelo próprio insumo (senha,
- * token de etapa, refresh em cookie ou access token na troca de tenant).
+ * token de etapa, refresh em cookie ou access token na troca de tenant e no step-up).
  */
 @Controller('auth')
 @Public()
@@ -47,6 +50,7 @@ export class AuthController {
     private readonly switchTenantUseCase: SwitchTenantUseCase,
     private readonly refreshUseCase: RefreshSessionUseCase,
     private readonly logoutUseCase: LogoutUseCase,
+    private readonly stepUpUseCase: StepUpUseCase,
   ) {}
 
   @Post('login')
@@ -81,6 +85,16 @@ export class AuthController {
       res,
       await this.switchTenantUseCase.execute({ ...body, bearer }, cliente(req)),
     );
+  }
+
+  @Post('step-up')
+  @HttpCode(200)
+  async stepUp(
+    @Body(new ZodBodyPipe(stepUpRequestSchema)) body: StepUpRequest,
+    @Req() req: Request,
+  ): Promise<{ stepUpToken: string }> {
+    const bearer = BEARER.exec(req.headers.authorization ?? '')?.[1];
+    return await this.stepUpUseCase.execute({ ...body, bearer });
   }
 
   @Post('refresh')

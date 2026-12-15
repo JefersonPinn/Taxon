@@ -314,6 +314,7 @@ membership_profiles (membership × profile × escopo)
 - **Requisitos extras** em algumas permissões, verificados num guard dedicado:
   - `report.sign` e `report.amend`: credencial profissional ativa e verificada + MFA + reautenticação no ato.
   - `billing.manage`: MFA.
+  - **Reautenticação no ato (step-up):** `POST /auth/step-up` com o código TOTP e o access token atual devolve um token de 5 min, amarrado ao usuário e ao vínculo, enviado no cabeçalho `X-Step-Up-Token`. Vale para várias assinaturas dentro da janela. Quais permissões exigem step-up é atributo do catálogo (`requiresStepUp`).
 - O catálogo de permissões fica em `packages/shared`, e o front usa as mesmas constantes para mostrar ou esconder a UI.
 
 ### 6.3 Catálogo de permissões (MVP)
