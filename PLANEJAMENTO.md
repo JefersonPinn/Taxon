@@ -255,6 +255,7 @@ taxon/
 | Papéis do banco | `taxon_migrator` (DDL), `taxon_app` (sem `UPDATE/DELETE/TRUNCATE` em tabelas append-only; sem `BYPASSRLS`) e `taxon_readonly` | Mínimo privilégio. |
 | Auth | Access JWT de 15 min + refresh token rotativo (cookie httpOnly, SameSite=strict), argon2id, TOTP | MFA obrigatório para quem tem `report.sign`, `report.amend` ou `billing.manage`. |
 | Bibliotecas de auth | JWT com `jose` (EdDSA/Ed25519, `kid` para rotação); argon2id pelo `crypto.argon2` nativo do Node (hash em formato PHC); TOTP com `otpauth` | Sem addon nativo para compilar; dependências mínimas e mantidas. |
+| Etapas do login e sessão | Entre senha, TOTP e escolha do laboratório: token de etapa de 5 min (`step+jwt`), que não vale como access token. Refresh opaco (só o hash em `user_sessions`), válido por 12 h e renovado a cada troca; reuso revoga a família. Segredo TOTP cifrado com AES-256-GCM por chave da plataforma (`users` é global), amarrado ao id do usuário | Estações compartilhadas no lab: sessão cai a cada turno; MFA não depende de chave de tenant. |
 | Autorização por request | Guards globais (`APP_GUARD`): autenticação → 401; permissão → 403. Perfis e status do vínculo lidos do banco a cada request (o token não carrega permissões); recurso de outro tenant → 404 pelo RLS | Revogação vale na hora; rota sem declaração é negada em execução (fail-closed), não só no teste. |
 | Eventos | **Transactional outbox** (`domain_events`) → relay → BullMQ | Nenhuma notificação se perde nem é enviada para uma transação revertida. |
 | PDF | Playwright (Chromium headless) num worker separado, renderizando HTML/CSS próprio | Fidelidade tipográfica; isola o processo pesado. |
@@ -287,7 +288,7 @@ O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS
 - `memberships (tenant_id, user_id, member_type: LAB | CLINIC, status)`: um usuário pode ter vínculos em vários tenants.
 - Fluxo:
   1. Login com e-mail, senha e TOTP (quando exigido).
-  2. Se houver mais de um vínculo, aparece a tela "Escolha o laboratório".
+  2. Se houver mais de um vínculo, aparece a tela "Escolha o laboratório". A lista vem da função `auth_user_memberships` (SECURITY DEFINER, só vínculos ativos de tenants ativos do próprio usuário), porque sem tenant no contexto o RLS esconde `memberships`.
   3. O sistema emite um JWT com `sub`, `tenant_id` e `membership_id`.
   4. A troca de tenant emite um novo token.
 - O convite de usuário é feito pelo lab: o usuário recebe o link e define a senha, ou só ganha o novo vínculo se já tiver conta.

@@ -14,11 +14,28 @@ export class TenantDatabase {
   constructor(@Inject(DB_POOL) private readonly pool: pg.Pool) {}
 
   async run<T>(tenantId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    return await this.transaction(tenantId, fn);
+  }
+
+  /**
+   * Para tabelas globais (users, user_sessions) e funções de login, quando ainda não há
+   * tenant. Continua como papel da aplicação: tabelas de tenant ficam invisíveis (RLS).
+   */
+  async runWithoutTenant<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    return await this.transaction(null, fn);
+  }
+
+  private async transaction<T>(
+    tenantId: string | null,
+    fn: (client: pg.PoolClient) => Promise<T>,
+  ): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(`SET LOCAL ROLE ${APP_DB_ROLE}`);
-      await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      if (tenantId !== null) {
+        await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
+      }
       const resultado = await fn(client);
       await client.query('COMMIT');
       return resultado;

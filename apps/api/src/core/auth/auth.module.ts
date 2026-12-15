@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { APP_CONFIG, type AppConfig } from '../config/config.js';
+import { SecretCipher } from '../crypto/secret-cipher.js';
 import { CLOCK, type Clock } from '../time/clock.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
+import { PasswordHasher } from './password-hasher.js';
 import { PermissionGuard } from './permission.guard.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
+import { StepTokenService } from './step-token.service.js';
+import { Totp } from './totp.js';
 
 /**
  * Autenticação e autorização globais (PLANEJAMENTO §5.2, "Autorização por request").
@@ -19,10 +23,23 @@ import { SessionGrantsRepository } from './session-grants.repository.js';
       useFactory: (config: AppConfig, clock: Clock) =>
         new AccessTokenService(config.jwtPrivateKey, clock),
     },
+    {
+      provide: StepTokenService,
+      inject: [APP_CONFIG, CLOCK],
+      useFactory: (config: AppConfig, clock: Clock) =>
+        new StepTokenService(config.jwtPrivateKey, clock),
+    },
+    {
+      provide: SecretCipher,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new SecretCipher(config.mfaEncryptionKey),
+    },
+    { provide: PasswordHasher, useFactory: () => new PasswordHasher() },
+    Totp,
     SessionGrantsRepository,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
   ],
-  exports: [AccessTokenService],
+  exports: [AccessTokenService, StepTokenService, SecretCipher, PasswordHasher, Totp],
 })
 export class AuthModule {}
