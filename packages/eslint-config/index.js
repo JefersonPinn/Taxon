@@ -23,7 +23,16 @@ const CONFIG_FILES = ['**/*.config.{ts,js,mjs,cjs}', '**/vite.config.*', '**/vit
  */
 export function taxon({ tsconfigRootDir, decorators = false }) {
   return [
-    { ignores: ['**/dist/**', '**/coverage/**', '**/.turbo/**', '**/node_modules/**'] },
+    {
+      ignores: [
+        '**/dist/**',
+        '**/coverage/**',
+        '**/.turbo/**',
+        '**/node_modules/**',
+        '**/.stryker-tmp/**',
+        '**/reports/**',
+      ],
+    },
     js.configs.recommended,
     ...tseslint.configs.strictTypeChecked,
     ...tseslint.configs.stylisticTypeChecked,

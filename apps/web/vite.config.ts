@@ -13,5 +13,20 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/**/*.spec.{ts,tsx}'],
     css: true,
+    // Gates do PLANO_DE_TESTES §13.1.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'src/**/*.spec.{ts,tsx}',
+        // Entrypoint: só monta o App no DOM.
+        'src/main.tsx',
+      ],
+      thresholds: {
+        lines: 85,
+        branches: 80,
+        'src/features/**': { lines: 80, branches: 75 },
+      },
+    },
   },
 });

@@ -16,11 +16,14 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "test:unit": "vitest run",
+    "test:mutation": "stryker run",
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@taxon/eslint-config": "workspace:*",
     "@taxon/tsconfig": "workspace:*",
     "@types/node": "^26.6.11",

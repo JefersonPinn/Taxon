@@ -8,6 +8,8 @@ Documentos de referência (leia antes de mudar comportamento):
 
 Se uma tarefa contrariar esses documentos, **pare e pergunte**. Não "resolva" a divergência por conta própria. Quando uma decisão nova for tomada, atualize o documento correspondente no mesmo PR.
 
+**Cada informação vive em um único documento.** Este arquivo guarda só convenções (de código e de como seguir o plano); decisões, metas, fases e infra ficam nos dois planos. Nunca copie conteúdo de um para outro: referencie a seção (ex.: "metas em `PLANO_DE_TESTES.md` §13.1").
+
 ---
 
 ## 1. Comandos
@@ -20,29 +22,22 @@ pnpm dev                            # api + web
 
 pnpm typecheck                      # tsc --noEmit em todos os pacotes
 pnpm lint                           # eslint + dependency-cruiser (fronteiras de camada)
-pnpm test                           # todos os testes (roda no pre-push)
-pnpm test:unit                      # vitest — domínio e shared, sem I/O
-pnpm test:int                       # vitest contra o Postgres local real (TEST_DATABASE_URL)
+pnpm test                           # todos os testes + gates de cobertura (roda no pre-push)
+pnpm test:unit                      # vitest — domínio e shared, sem I/O (sem cobertura)
+pnpm test:int                       # vitest contra o Postgres local real (sem cobertura)
+pnpm test:mutation                  # Stryker (escopo e limites: PLANO_DE_TESTES §13.2)
+pnpm test:trace                     # todo ID citado existe na matriz; fases concluídas têm teste
 pnpm test:e2e                       # Playwright, fluxo completo (Fase 7)
-pnpm test:mutation                  # Stryker em packages/shared e camadas de domínio
 pnpm --filter <pacote> exec vitest run <arquivo>   # rodar um teste específico
 pnpm format                         # prettier
 ```
 
-### Ambiente local (sem Docker)
-Os serviços rodam **nativos no Windows**. Não use Docker nem WSL no ambiente local.
+### Ambiente local
+- A infraestrutura local (serviços, versões, instalação em WSL2 ou Windows) está em `PLANEJAMENTO.md` §5.3.
+- Sem Docker no ambiente local. Um único ambiente por clone: não misture Node do Windows com repositório no WSL.
+- Não atualize o TypeScript (fixado em 6.0) sem verificar o suporte do `typescript-eslint`.
 
-| Serviço | Local | Observação |
-|---|---|---|
-| Node | **26 LTS** + pnpm 12 | `.node-version` |
-| TypeScript | **6.0.x fixado** | O `typescript-eslint` ainda não suporta o TS 7. Não atualize sem verificar |
-| PostgreSQL 16 | serviço Windows `postgresql-x64-16` | Banco `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com CREATEDB/CREATEROLE |
-| Redis | **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), serviço `Memurai` em `127.0.0.1:6379` | Licença só para desenvolvimento e teste. Instale a partir de um terminal **elevado** (ver PLANEJAMENTO §5.3) |
-| Storage de laudos | adapter de sistema de arquivos com regras WORM em dev | O object lock real é testado no CI e em staging com S3/MinIO (Fase 5) |
-
-O **CI (GitHub Actions)** usa containers (`postgres:16`) na máquina do GitHub e roda os mesmos testes.
-
-Antes de declarar uma tarefa concluída, rode `pnpm typecheck && pnpm lint && pnpm test` e informe o resultado real. Se algo falhar ou não tiver sido executado, diga isso explicitamente.
+Antes de declarar uma tarefa concluída, rode `pnpm typecheck && pnpm lint && pnpm test && pnpm test:trace` (e `pnpm test:mutation` se alterou `packages/shared` ou `*/domain/**`) e informe o resultado real. Se algo falhar ou não tiver sido executado, diga isso explicitamente.
 
 ---
 
@@ -143,64 +138,48 @@ O domínio e os casos de uso **nunca** chamam diretamente `new Date()`, `Date.no
 
 ## 6. Regras inegociáveis do domínio
 
-Estas regras têm testes automatizados obrigatórios. Uma violação é um bug de severidade máxima.
+Como as regras de domínio do `PLANEJAMENTO.md` se traduzem em código. A regra de negócio em si (quais tabelas, quais campos, quais transições) vive no PLANEJAMENTO; aqui fica como implementá-la e o que nunca fazer. Estas convenções têm testes automatizados obrigatórios; uma violação é um bug de severidade máxima.
 
-### 6.1 Multi-tenancy
+### 6.1 Multi-tenancy (PLANEJAMENTO §6 e §7)
 - O `tenant_id` vem **exclusivamente** do JWT, via `TenantContext` (AsyncLocalStorage). Ele nunca é lido de path, query ou body.
-- Toda query roda dentro de uma transação que executa `SET LOCAL app.tenant_id`, e o RLS fica ativo. O papel de banco da aplicação (`taxon_app`) não tem `BYPASSRLS`.
-- **Toda tabela de domínio nova** precisa ter:
-  1. `tenant_id uuid not null`;
-  2. PK `(tenant_id, id)`;
-  3. FKs compostas `(tenant_id, x_id)`;
-  4. política de RLS;
-  5. entrada no teste de introspecção de schema.
-
-  O teste de introspecção falha se faltar algum desses itens.
+- Toda query roda dentro de uma transação que executa `SET LOCAL app.tenant_id`, com RLS ativo. O papel de banco da aplicação nunca recebe `BYPASSRLS`.
+- Toda tabela de domínio nova segue as convenções de tabela do PLANEJAMENTO §7 e entra no catálogo do guardião de schema (`apps/api/src/core/db/catalog.ts`); o guardião falha se faltar algum item.
 - Os repositórios recebem o `TenantContext`. Não existe método "buscar por id" sem tenant.
 
-### 6.2 Permissões
+### 6.2 Permissões (PLANEJAMENTO §6)
 - Todo endpoint declara `@RequirePermission(code, resourceResolver?)` **ou** `@Public()`. Um teste de introspecção de rotas falha para endpoints sem declaração.
 - Use apenas códigos do catálogo em `packages/shared`. Nunca use string solta.
-- **Não existe "papel ativo".** A autorização é sempre por permissão e escopo (`TENANT`, `LAB_UNIT`, `CLINIC`, `CLINIC_BRANCH`).
-- `report.sign` e `report.amend` exigem permissão, credencial profissional ativa e verificada, MFA e reautenticação recente (step-up ≤ 5 min).
+- **Não existe "papel ativo".** A autorização é sempre por permissão e escopo.
+- Requisitos extras de permissão (credencial, MFA, step-up — PLANEJAMENTO §6.2) são verificados num guard dedicado, nunca dentro do caso de uso ou do controller.
 - O front usa `can(permission, resource)` só para UX. A **segurança é sempre do backend**.
 
-### 6.3 Mudanças de estado e auditoria (ALCOA++)
-- Toda mutação de dado de domínio passa por um caso de uso que, **na mesma transação**:
-  1. aplica a regra;
-  2. grava em `audit_logs`, com `permission_used`, `granting_profiles`, `scope_used`, `old_data`/`new_data` e `reason` quando exigido;
-  3. grava em `domain_events` (outbox) quando houver efeito externo.
-
-  Se a auditoria falhar, a operação inteira faz rollback.
+### 6.3 Mudanças de estado e auditoria (PLANEJAMENTO §8 e §13)
+- Toda mutação de dado de domínio passa por um caso de uso que, **na mesma transação**, aplica a regra, grava `audit_logs` (campos: PLANEJAMENTO §6.5 e §7.9) e grava `domain_events` (outbox) quando houver efeito externo. Se a auditoria falhar, a operação inteira faz rollback.
 - Status de pedido, item, amostra e lote **só mudam pelo `StateMachineService`**, usando as tabelas declarativas em `packages/shared`. Nunca grave `status` direto.
 - O agregado alterado é travado com `SELECT … FOR UPDATE`.
-- O motivo é obrigatório em cancelamento, rejeição, devolução e retificação, validado no schema Zod e no domínio.
+- Quando uma transição exige motivo (PLANEJAMENTO §8), ele é validado no schema Zod **e** no domínio.
 
-### 6.4 Imutabilidade
-- **Append-only** (sem `UPDATE`/`DELETE` em código; trigger e `REVOKE` no banco): `audit_logs`, `access_logs`, `lab_reports`, `lab_report_artifacts`, `sample_custody_events`, `critical_communications`, `notifiable_disease_reports`, `contact_consents`, `support_access_grants`.
-- **Imutáveis condicionalmente:**
-  - `exam_results` com `is_locked = true`;
-  - `billing_batches` com status `CLOSED`;
-  - `reference_ranges` e `price_table_items`, em que só se fecha a vigência (`valid_to`) e uma alteração cria uma nova linha.
-- Corrigir laudo = **nova versão** (`version_number + 1`), com `amendment_reason` e nova `revision` dos resultados. A versão anterior nunca é alterada.
-- **Snapshots:** preço no item (na criação); faixa, unidade, metodologia, idade, sexo e espécie no resultado; cabeçalho, credencial do RT e conteúdo canônico no laudo. **Leitura de laudo nunca consulta cadastros vivos**, só o snapshot.
+### 6.4 Imutabilidade (PLANEJAMENTO §7, §10.5 e §13.1)
+- Tabelas marcadas **(AO)** no PLANEJAMENTO §7: nunca `UPDATE`/`DELETE` em código. Tabelas **(IM)**: nunca alterar depois da condição; mudança de vigência fecha `valid_to` e cria nova linha.
+- Corrigir laudo é sempre criar nova versão (PLANEJAMENTO §10.5); a versão anterior nunca é tocada.
+- Os dados congelados (snapshots) são gravados no momento definido pelo PLANEJAMENTO §7 e §10. **Leitura de laudo nunca consulta cadastros vivos**, só o snapshot.
 
-### 6.5 Faixas de referência
+### 6.5 Faixas de referência e fórmulas (PLANEJAMENTO §9)
 - Use somente `selectRange` e `classify` de `packages/shared/range`. Não reimplemente essa lógica no front nem no back.
 - Sem faixa aplicável o resultado é `SEM_REFERENCIA`. **Nunca** use faixa de outra espécie e nunca invente um fallback.
 - Fórmulas de analitos calculados passam só pelo parser da DSL em `packages/shared/formula`. **`eval`, `new Function` e libs de expressão genéricas são proibidos.**
 
-### 6.6 Dados pessoais (LGPD)
-- Nunca logue dados pessoais. Isso inclui nome do tutor, telefone, e-mail, conteúdo de resultado e tokens. O pino aplica `redact` e há um teste que captura os logs e verifica.
-- Os dados pessoais do tutor são cifrados em campo com a chave do tenant e nunca aparecem em claro no `audit_logs`.
-- QR codes, tokens de requisição e de verificação são **opacos** e não carregam dado pessoal nem ID sequencial.
-- Notificações externas (e-mail, WhatsApp) levam apenas aviso e link autenticado, **nunca o resultado**.
-- Colete só o necessário. Um campo pessoal novo exige justificativa no PR e atualização do `PLANEJAMENTO.md` §4.
+### 6.6 Dados pessoais (PLANEJAMENTO §4.1)
+- Nunca logue dados pessoais, conteúdo de resultado ou tokens. O pino aplica `redact` e há um teste que captura os logs e verifica.
+- Dado pessoal do tutor só é gravado cifrado (inclusive em `audit_logs`), pela porta de criptografia com a chave do tenant.
+- QR codes e tokens são **opacos**: nunca carregam dado pessoal nem ID sequencial.
+- Notificações externas levam apenas aviso e link autenticado, **nunca o resultado**.
+- Campo pessoal novo exige justificativa no PR e atualização do PLANEJAMENTO §4.
 
-### 6.7 Datas
-- No banco, sempre `timestamptz` em UTC. A exibição usa o fuso do tenant (padrão `America/Sao_Paulo`).
-- A data de coleta é **declarada** pela clínica e marcada como tal. Recebimento, assinatura e auditoria usam o horário do servidor.
-- A idade do paciente é calculada na data da coleta e congelada.
+### 6.7 Datas (PLANEJAMENTO §3, §5.2 e §13.2)
+- No banco, sempre `timestamptz` em UTC. A exibição usa o fuso do tenant.
+- Horários de recebimento, assinatura e auditoria vêm do servidor/banco; datas declaradas pela clínica são gravadas e exibidas como declaradas.
+- Valores derivados de data (ex.: idade do paciente) são calculados no momento definido pelo PLANEJAMENTO e congelados no snapshot.
 
 ---
 
@@ -259,22 +238,18 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 | Tipo | Sufixo | Onde | I/O |
 |---|---|---|---|
 | Unitário | `*.spec.ts(x)` | ao lado do arquivo | nenhum |
-| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/` ou ao lado do adapter | Postgres local real (CI: container) |
+| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/`, `apps/api/test/db/` (testes de banco) ou ao lado do adapter | Postgres local real (CI: container) |
 | Contrato/introspecção | `*.contract-spec.ts` | `apps/api/test/contract/` | app em memória + DB |
 | E2E | `*.e2e.ts` | `apps/web/e2e/` | stack completa |
 | Propriedade | `*.prop-spec.ts` | ao lado do arquivo | nenhum |
 
 - **Estrutura Arrange / Act / Assert**, com um comportamento por teste e nome em pt-BR descrevendo a regra.
 - Dados de teste vêm de **builders** (`anExamOrder().withItem(aHemograma()).inStatus('EM_ANALISE').build()`). Nada de objetos literais gigantes repetidos.
-- **Não use mock de banco.** Integração roda contra Postgres real (o local em dev; um container no CI), com um banco clonado de template por arquivo. Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
+- **Não use mock de banco.** Integração roda contra Postgres real, com banco próprio por arquivo (`PLANO_DE_TESTES.md` §11.1). Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
 - Testes são determinísticos: `FixedClock`, `SequentialIdGenerator` e chave de assinatura fixa. Não pode haver `sleep`. Para assíncrono, use espera por condição.
-- Testes são independentes de ordem e rodam em paralelo. Cada arquivo de integração recebe um banco clonado de template.
-- Toda regra listada na matriz do `PLANO_DE_TESTES.md` §4 tem um teste que referencia seu ID no nome do `describe` (ex.: `describe('[RN-RANGE-03] sem faixa → SEM_REFERENCIA')`).
-- **Metas de cobertura** (o CI bloqueia abaixo delas):
-  - `packages/shared` e `*/domain/**`: ≥ 95% de linhas e ≥ 90% de branches;
-  - `application/**`: ≥ 90%;
-  - global: ≥ 85%;
-  - **mutation score (Stryker) ≥ 80%** em `packages/shared` e `*/domain/**`.
+- Testes são independentes de ordem e rodam em paralelo.
+- Toda regra listada na matriz do `PLANO_DE_TESTES.md` §4 tem um teste que referencia seu ID no nome do `describe` (ex.: `describe('[RN-RANGE-03] sem faixa → SEM_REFERENCIA')`). Regra nova entra na matriz no mesmo PR; o `pnpm test:trace` cobra os dois sentidos.
+- Cobertura e mutação têm gates que bloqueiam o CI (metas e escopo: `PLANO_DE_TESTES.md` §13). Não baixe threshold nem adicione exclusão para passar: exclusão só para entrypoint, composição ou código declarativo, com o motivo comentado na configuração.
 
 ---
 
@@ -285,7 +260,7 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 - Commit, push ou PR só acontecem quando o usuário pedir.
 - Checklist de PR:
   - [ ] Os testes foram escritos antes da implementação (o histórico mostra o ciclo).
-  - [ ] Typecheck, lint, testes, cobertura e mutation estão verdes.
+  - [ ] Typecheck, lint, testes, cobertura, mutation e rastreabilidade estão verdes.
   - [ ] Tabela nova tem tenant_id, PK/FK compostas, RLS e entrada no teste de introspecção.
   - [ ] Endpoint novo tem `@RequirePermission`/`@Public` e testes 401/403/cross-tenant.
   - [ ] Mutação nova grava auditoria e, se necessário, outbox.
@@ -298,7 +273,7 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 
 Uma tarefa só está pronta quando:
 1. o comportamento está especificado por testes que falharam antes e passam agora;
-2. `pnpm typecheck && pnpm lint && pnpm test` passa localmente, com a saída informada;
+2. os comandos de verificação da §1 passam localmente, com a saída informada;
 3. as regras da §6 continuam cobertas: os testes de introspecção (tenant, permissão, append-only) passam;
 4. não há `TODO` sem issue vinculada, código morto nem log de debug;
 5. a documentação foi atualizada quando houve decisão nova.
