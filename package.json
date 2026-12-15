@@ -17,6 +17,8 @@
     "test": "turbo run test",
     "test:unit": "turbo run test:unit",
     "test:int": "turbo run test:int",
+    "test:mutation": "turbo run test:mutation",
+    "test:trace": "pnpm --filter @taxon/traceability test:trace",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"

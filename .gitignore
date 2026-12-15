@@ -8,6 +8,7 @@ coverage/
 !.env.example
 .tools/
 reports/
+.stryker-tmp/
 test-results/
 playwright-report/
 .vite/

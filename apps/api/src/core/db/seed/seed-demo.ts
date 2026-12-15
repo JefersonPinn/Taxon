@@ -141,19 +141,11 @@ async function popular(client: pg.PoolClient, tenantId: string): Promise<void> {
     return id;
   };
 
+  const ownerId = uuidv7();
   await client.query(
-    `INSERT INTO users (id, email, name) VALUES ($1, $2, 'Dono do Laboratório Demo')
-     ON CONFLICT (email) DO NOTHING`,
-    [uuidv7(), DEMO_OWNER_EMAIL],
+    `INSERT INTO users (id, email, name) VALUES ($1, $2, 'Dono do Laboratório Demo')`,
+    [ownerId, DEMO_OWNER_EMAIL],
   );
-  const { rows: usuarios } = await client.query<{ id: string }>(
-    'SELECT id FROM users WHERE email = $1',
-    [DEMO_OWNER_EMAIL],
-  );
-  const ownerId = usuarios[0]?.id;
-  if (ownerId === undefined) {
-    throw new Error('Usuário dono do tenant demo não encontrado');
-  }
 
   await insert('lab_units', { code: 'CENTRAL', name: 'Unidade Central' });
   const membershipId = await insert('memberships', { user_id: ownerId, member_type: 'LAB' });

@@ -56,5 +56,11 @@ jobs:
       - name: Lint e fronteiras de arquitetura
         run: pnpm lint
 
-      - name: Testes
+      - name: Testes e gates de cobertura
         run: pnpm test
+
+      - name: Mutação
+        run: pnpm test:mutation
+
+      - name: Rastreabilidade da matriz
+        run: pnpm test:trace

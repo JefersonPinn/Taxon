@@ -1,0 +1,14 @@
+{
+  "name": "@taxon/traceability",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:trace": "node src/cli.js"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

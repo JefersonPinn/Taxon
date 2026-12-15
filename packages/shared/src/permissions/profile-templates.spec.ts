@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { findPermission } from './catalog.js';
-import { PROFILE_TEMPLATES, findProfileTemplate } from './profile-templates.js';
+import {
+  PROFILE_TEMPLATES,
+  findProfileTemplate,
+  type ProfileTemplateKey,
+} from './profile-templates.js';
 
 const ANALISTA = [
   'patient.read',
@@ -97,5 +101,9 @@ describe('[RN-PRM-10] perfis-modelo (PLANEJAMENTO §6.4)', () => {
 
   it('findProfileTemplate devolve o perfil pela chave', () => {
     expect(findProfileTemplate('RT').name).toBe('RT');
+  });
+
+  it('findProfileTemplate recusa chave desconhecida (ex.: vinda do banco)', () => {
+    expect(() => findProfileTemplate('INEXISTENTE' as ProfileTemplateKey)).toThrow(/INEXISTENTE/);
   });
 });

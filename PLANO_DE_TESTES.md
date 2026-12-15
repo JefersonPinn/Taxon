@@ -28,18 +28,13 @@
 
 ## 1. Princípios
 
-1. **Teste primeiro, sempre.** O ciclo é Red → Green → Refactor. Antes de implementar, o teste precisa falhar **pelo motivo certo**.
-2. **Ciclo duplo (outside-in):**
-   - o loop externo é um teste de integração ou aceitação do caso de uso ou endpoint;
-   - o loop interno são os testes unitários de domínio.
-3. **O teste é a especificação executável.** Os nomes ficam em pt-BR e descrevem a regra de negócio. Cada regra do `PLANEJAMENTO.md` tem um ID e pelo menos um teste (§4).
-4. **Testar comportamento, não implementação.** As asserções olham saídas, estado persistido, eventos emitidos e erros com `code`. Não verificam chamadas internas.
-5. **Realismo onde importa:**
-   - banco, fila e storage são **reais** nos testes de integração: serviços nativos no ambiente local (sem Docker) e containers no CI;
-   - mocks e fakes ficam só nas **portas** de sistemas externos (e-mail, WhatsApp, KMS, relógio).
-6. **Determinismo:** relógio fixo, IDs sequenciais, chave de assinatura fixa, nenhum `sleep`, nenhuma dependência de ordem ou de rede externa.
-7. **Guardiões automáticos:** invariantes transversais (isolamento de tenant, permissão por endpoint, append-only, RLS) são verificados por testes que **introspectam** o código e o banco. Tabela ou endpoint novo é coberto automaticamente, e o teste falha se a regra for esquecida.
-8. **A qualidade do teste é medida.** Cobertura é piso, não meta. Mutation testing prova que os testes detectam erros de lógica.
+As regras de trabalho (TDD, outside-in, nomes, determinismo, mocks só em portas) são convenções do `CLAUDE.md` §2 e §10. Este plano define a estratégia:
+
+1. **O teste é a especificação executável.** Cada regra do `PLANEJAMENTO.md` tem um ID e pelo menos um teste (§4).
+2. **Testar comportamento, não implementação.** As asserções olham saídas, estado persistido, eventos emitidos e erros com `code`. Não verificam chamadas internas.
+3. **Realismo onde importa:** banco, fila e storage são **reais** nos testes de integração (§11).
+4. **Guardiões automáticos:** invariantes transversais (isolamento de tenant, permissão por endpoint, append-only, RLS) são verificados por testes que **introspectam** o código e o banco. Tabela ou endpoint novo é coberto automaticamente, e o teste falha se a regra for esquecida.
+5. **A qualidade do teste é medida.** Cobertura é piso, não meta. Mutation testing prova que os testes detectam erros de lógica (§13).
 
 ---
 
@@ -48,7 +43,7 @@
 | Finalidade | Ferramenta | Observações |
 |---|---|---|
 | Runner unit/integração (api, shared, web) | **Vitest** | API Nest com `unplugin-swc` (decorators e metadata); `pool: 'forks'` na integração |
-| Banco, Redis e storage reais | **Local:** PostgreSQL 16 e Redis nativos, no WSL2 (pacotes do Ubuntu) ou no Windows (serviço do Postgres e Memurai, compatível com Redis 7.2). **CI:** service containers do GitHub Actions | Postgres 16 com as mesmas extensões de produção. Sem Docker no ambiente local |
+| Banco, Redis e storage reais | **Local:** serviços nativos (`PLANEJAMENTO.md` §5.3). **CI:** service containers do GitHub Actions | Postgres 16 com as mesmas extensões de produção |
 | HTTP | **Supertest** sobre `INestApplication` | |
 | Propriedades | **fast-check** | Integrado ao Vitest |
 | Mutação | **Stryker** (`@stryker-mutator/vitest-runner`) | Incremental no PR, completo no nightly |
@@ -65,16 +60,18 @@
 
 ## 3. Níveis de teste
 
-| Nível | Sufixo | Escopo | I/O | Orçamento de tempo | Quando roda |
-|---|---|---|---|---|---|
-| **Unitário** | `*.spec.ts(x)` | Funções puras de `packages/shared`, entidades, VOs, máquinas de estado, casos de uso com fakes de portas | Nenhum | < 5 ms/teste; suíte < 30 s | watch, pre-commit, CI |
-| **Propriedade** | `*.prop-spec.ts` | Invariantes de range, formula, money, canonical JSON, state machine | Nenhum | suíte < 60 s (`numRuns` 200 local, 2000 nightly) | CI, nightly |
-| **Integração** | `*.int-spec.ts` | Casos de uso com DB real, repositórios, triggers, RLS, workers, outbox, PDF, storage | Postgres real (local / container no CI) | suíte < 5 min (paralela) | pre-push, CI |
-| **Contrato / guardião** | `*.contract-spec.ts` | Introspecção de rotas, schema e permissões; matriz endpoint × permissão × tenant | App + DB | < 3 min | CI |
-| **Componente (web)** | `*.spec.tsx` | Componentes e telas com MSW | jsdom | < 60 s | CI |
-| **E2E** | `*.e2e.ts` | Jornadas completas no navegador | Stack completa | < 10 min | CI (PR para main), nightly |
-| **Visual PDF** | `*.visual.ts` | Layout do laudo nos 3 cabeçalhos, retificação e etiqueta | Stack parcial | < 3 min | CI |
-| **Mutação** | — | `packages/shared`, `*/domain/**` | — | incremental < 10 min | CI (arquivos alterados), nightly completo |
+Sufixos e localização dos arquivos: `CLAUDE.md` §10.
+
+| Nível | Escopo | I/O | Orçamento de tempo | Quando roda |
+|---|---|---|---|---|
+| **Unitário** | Funções puras de `packages/shared`, entidades, VOs, máquinas de estado, casos de uso com fakes de portas | Nenhum | < 5 ms/teste; suíte < 30 s | watch, pre-push, CI |
+| **Propriedade** | Invariantes de range, formula, money, canonical JSON, state machine | Nenhum | suíte < 60 s (`numRuns` 200 local, 2000 nightly) | pre-push, CI, nightly |
+| **Integração** | Casos de uso com DB real, repositórios, triggers, RLS, workers, outbox, PDF, storage | Postgres real (local / container no CI) | suíte < 5 min (paralela) | pre-push, CI |
+| **Contrato / guardião** | Introspecção de rotas, schema e permissões; matriz endpoint × permissão × tenant | App + DB | < 3 min | pre-push, CI |
+| **Componente (web)** | Componentes e telas com MSW | jsdom | < 60 s | pre-push, CI |
+| **E2E** | Jornadas completas no navegador | Stack completa | < 10 min | CI (PR para main), nightly |
+| **Visual PDF** | Layout do laudo nos 3 cabeçalhos, retificação e etiqueta | Stack parcial | < 3 min | CI |
+| **Mutação** | Escopo do §13.2 | — | < 10 min | CI (§13.2) |
 
 **Pirâmide-alvo, em quantidade:** unit + propriedade ≈ 65% · integração + contrato ≈ 28% · componente ≈ 5% · E2E ≈ 2%. Poucos E2E, cobrindo as jornadas críticas.
 
@@ -82,7 +79,7 @@
 
 ## 4. Matriz de rastreabilidade: requisito → teste
 
-Cada regra tem um ID usado no `describe` do teste, por exemplo `describe('[RN-RANGE-03] ...')`. Um script (`pnpm test:trace`) cruza os IDs desta tabela com os testes e **falha no CI se algum ID ficar sem teste**.
+Cada regra tem um ID usado no `describe` do teste, por exemplo `describe('[RN-RANGE-03] ...')`. O `pnpm test:trace` cruza os IDs desta tabela com os testes e **falha no CI** se um teste citar ID que não está aqui ou se um ID listado para uma fase concluída (§15) ficar sem teste.
 
 Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C** contrato · **W** componente web · **E** E2E.
 
@@ -115,6 +112,8 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-PRM-09 | Catálogo de permissões sincronizado | O seed grava na tabela `permissions` exatamente o catálogo de `packages/shared`, é idempotente e corrige flags alteradas; um código no banco fora do catálogo interrompe a sincronização (remover permissão exige migration explícita) | I |
 | RN-PRM-10 | Perfis-modelo conforme o §6.4 | `PROFILE_TEMPLATES` do shared concede exatamente as permissões da tabela do PLANEJAMENTO §6.4, sem repetição e só da audiência do perfil | U |
 | RN-DB-01 | Schema e migrations sincronizados | `drizzle-kit check` e `generate` contra cópia das migrations comitadas não geram nada para o schema real e detectam um schema-fixture divergente | I |
+| RN-DB-02 | Migrations aplicadas do zero | `runMigrations` aplica todas as migrations comitadas num banco vazio, e rodar de novo não reaplica nada | I |
+| RN-TRACE-01 | Rastreabilidade da matriz | `pnpm test:trace` falha se um teste citar ID fora da matriz ou se um ID de fase concluída (§15) ficar sem teste | U |
 | RN-SEED-01 | Seed do tenant demo | Cria tenant demo com os perfis-modelo clonados, dono com todos os perfis LAB em escopo `TENANT`, espécies comuns e hemograma com faixa vigente para cão e gato em todo analito; rodar de novo não duplica nada | I |
 
 ### 4.3 Catálogo e faixas (CAT, RANGE, FORM)
@@ -359,7 +358,7 @@ São Playwright contra a stack completa (api, web, workers, Postgres, Redis, Min
 - Não usamos truncate nem rollback para limpar. Tabelas append-only não aceitam limpeza, e muitos testes precisam de várias transações reais (concorrência, outbox).
 
 ### 11.2 Outros serviços
-- **Redis:** o Memurai local ou o service container `redis:7` no CI; cada arquivo usa um prefixo de fila exclusivo.
+- **Redis:** o Redis local (`PLANEJAMENTO.md` §5.3) ou o service container `redis:7` no CI; cada arquivo usa um prefixo de fila exclusivo.
 - **Storage:** em dev e na integração local, o adapter de sistema de arquivos aplica as regras WORM (sem sobrescrita nem exclusão). O object lock real (RN-REP-04) roda num job do CI com MinIO ou S3 em container.
 - **E-mail:** o adapter SMTP aponta para o Mailpit nos E2E; na integração, usa o `FakeEmailChannel`, que guarda as mensagens em memória.
 - **KMS / assinatura:** `FakeKms` com par de chaves Ed25519 fixo (fixture comitada, só para teste).
@@ -415,55 +414,52 @@ Ficam em `apps/api/test/support/` e `packages/shared/test-support/`.
 | `apps/web/src/features/**` | ≥ 80% | ≥ 75% |
 | Global | ≥ 85% | ≥ 80% |
 
-Arquivos excluídos explicitamente (com comentário do motivo): `main.ts`, módulos Nest de pura composição e tipos gerados.
+- Os gates valem desde a Fase 0 e são aplicados por `pnpm test` (pre-push e CI), em cada pacote: `vitest.config.ts` de `packages/shared` e `apps/api` e `vite.config.ts` de `apps/web`. Na API, unit e integração são medidos juntos.
+- Globs de áreas que ainda não existem (ex.: `modules/*/domain`) já ficam configurados e passam a valer quando o primeiro arquivo aparecer.
+- Arquivos excluídos explicitamente (com comentário do motivo na configuração): entrypoints de processo (`main.ts`, `main.tsx`, `*-cli.ts`), módulos Nest de pura composição e o schema Drizzle, que é declarativo e coberto pelos guardiões de banco (§5) e pelo RN-DB-01.
+- Fora do gate: os pacotes de ferramentas (`packages/eslint-config`, `tools/*`), que têm testes de comportamento próprios.
 
 ### 13.2 Mutação (Stryker)
-- **Escopo:** `packages/shared/src/{range,formula,state-machines,money,canonical-json,permissions}` e `apps/api/src/modules/*/domain/**`.
+- **Escopo:** `packages/shared/src/**` e `apps/api/src/modules/*/domain/**`. A configuração do Stryker na API entra junto com o primeiro módulo de domínio (Fase 2).
 - **Limites:** `break: 80`, `low: 85` e `high: 90`, que é a meta.
-- **No PR:** modo incremental, só nos arquivos alterados.
-- **Nightly:** execução completa, com relatório publicado como artefato do CI.
+- **No CI:** execução completa via `pnpm test:mutation` enquanto couber no orçamento de 10 min; acima disso, passa a modo incremental (só arquivos alterados) no PR, com a execução completa no nightly.
 - Mutantes sobreviventes em `range`, `formula` e `state-machines` são tratados como bug de teste e corrigidos antes do merge.
 
 ---
 
 ## 14. Pipeline de CI e gates
 
-```
-PR / push
-├─ 1. install (cache pnpm)
-├─ 2. paralelo:
-│   ├─ typecheck            (tsc --noEmit, todos os pacotes)
-│   ├─ lint                 (eslint + vitest/playwright plugins + dependency-cruiser)
-│   └─ test:trace           (todo ID da matriz tem teste)
-├─ 3. test:unit + prop      (com cobertura)                       ── gate cobertura
-├─ 4. test:int + contract   (Postgres service container, sharding por arquivo) ── gate cobertura
-├─ 5. test:web              (componentes + axe)
-├─ 6. test:mutation (incremental)                                 ── gate mutation ≥ 80
-├─ 7. build api/web + docker images
-└─ 8. test:e2e + visual     (somente PR → main)                   ── trace/vídeo em falha
+| Gate | Comando | Ativo desde |
+|---|---|---|
+| Formatação | `pnpm format:check` | Fase 0 |
+| Typecheck | `pnpm typecheck` | Fase 0 |
+| Lint + fronteiras de camada | `pnpm lint` (eslint + dependency-cruiser) | Fase 0 |
+| Testes (unit, propriedade, integração, contrato, componentes) + cobertura (§13.1) | `pnpm test`, com Postgres em service container | Fase 0 (cobertura desde a Fase 1) |
+| Mutação (§13.2) | `pnpm test:mutation` | Fase 1 |
+| Rastreabilidade: ID citado existe na matriz; todo ID das fases concluídas (§15) tem teste | `pnpm test:trace` | Fase 1 |
+| Acessibilidade (axe) nos testes de componente | dentro de `pnpm test` | Fase 3 (primeiras telas) |
+| Build api/web + imagens | `pnpm build` | Fase 7 |
+| E2E + visual (somente PR → main), trace/vídeo em falha | `pnpm test:e2e` | Fase 7 |
 
-nightly
-├─ property tests com numRuns alto
-├─ mutation completo
-├─ e2e completo em Chromium + Firefox
-└─ verificação de migrations do zero + k6 smoke (a partir da Fase 8)
-```
+**Nightly** (a criar junto com o E2E, Fase 7): property tests com `numRuns` alto, mutação completa (se o PR estiver em modo incremental), E2E em Chromium + Firefox e, a partir da Fase 8, k6 smoke. As migrations do zero já rodam em todo `pnpm test` (RN-DB-02).
 
 - **Todos os gates bloqueiam o merge.** Não existe "allowed to fail".
 - **Local:**
-  - pre-commit (lint-staged) roda lint e testes unitários dos arquivos alterados;
-  - pre-push roda `typecheck + test:unit + test:int`.
+  - pre-commit (lint-staged): prettier e eslint nos arquivos staged;
+  - pre-push: `typecheck + lint + test`.
 
 ---
 
 ## 15. Ordem TDD por fase do projeto
 
-Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada.
+Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada. Quando uma fase é concluída, ela entra na linha abaixo; a partir daí o `pnpm test:trace` exige teste para todo ID listado nela.
+
+**Fases concluídas:** 0, 1
 
 | Fase | Primeiros testes (Red) | Depois (Green) |
 |---|---|---|
 | **0 — Fundação** | Teste-sentinela de cada pacote (`shared`: função trivial; `api`: `GET /health` dá 200 via Supertest; `web`: renderizar o App); teste do lint que falha com `.only` (fixture); fixtures de violação de camada (dependency-cruiser); sentinela do Postgres de teste (versão ≥ 16 e extensões) | Monorepo, configs, CI |
-| **1 — Schema** | §5 inteiro: guardião de tenancy (RN-TEN-05), cross-tenant FK (RN-TEN-02), RLS (RN-TEN-03), append-only (RN-AUD-01, RN-REP-05), EXCLUDE de faixas (RN-RANGE-01), CHECKs, trava de resultado (RN-RES-03), lote fechado (RN-BIL-04), UNIQUE do faturamento (RN-BIL-03), cadeia de hash (RN-AUD-06) | Schema Drizzle + migrations SQL |
+| **1 — Schema** | §5 inteiro: guardião de tenancy (RN-TEN-05), cross-tenant FK (RN-TEN-02), RLS (RN-TEN-03), append-only (RN-AUD-01, RN-REP-05), EXCLUDE de faixas (RN-RANGE-01), CHECKs, trava de resultado (RN-RES-03), lote fechado (RN-BIL-04), UNIQUE do faturamento (RN-BIL-03), cadeia de hash (RN-AUD-06), migrations do zero e sincronizadas com o schema (RN-DB-01, 02), catálogo e perfis-modelo (RN-PRM-09, 10), seed demo (RN-SEED-01) | Schema Drizzle + migrations SQL |
 | **2 — Identidade e acesso** | `can()` em unit (RN-PRM-03..06, 08) → guardião de rotas (RN-PRM-01) → matriz 401/403/404 (RN-PRM-02, RN-TEN-04) → login, refresh, MFA, step-up (RN-IDN-*) → auditoria (RN-AUD-02..05) | Auth, guards, TenantContext, AuditService |
 | **3 — Cadastros** | `selectRange`/`classify` unit + prop (RN-RANGE-03..09) → DSL de fórmula (RN-FORM-*) → integração dos CRUDs com isolamento (RN-CAT-*, RN-PAT-*, RN-LGPD-01, 02) | shared/range, shared/formula, módulos de cadastro |
 | **4 — Fluxo operacional** | Tabela da máquina de estados exaustiva (RN-ITEM-01, 02) + model-based (§7) → status derivado (RN-ORD-07) → casos de uso de pedido, amostra e resultado (RN-ORD-*, RN-SMP-*, RN-RES-*) → concorrência (RN-ITEM-06) | StateMachineService, orders, samples, results |

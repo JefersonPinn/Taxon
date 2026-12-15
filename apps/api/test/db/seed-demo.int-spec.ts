@@ -139,3 +139,24 @@ describe('[RN-SEED-01] seed do tenant demo', () => {
     expect(await contagens()).toEqual(antes);
   });
 });
+
+describe('[RN-SEED-01] seed do tenant demo é atômico', () => {
+  let db: TestDatabase;
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+  });
+
+  afterAll(async () => {
+    await db.drop();
+  });
+
+  it('sem o catálogo de permissões sincronizado, falha e não deixa nada gravado', async () => {
+    await expect(seedDemo(db.owner)).rejects.toMatchObject({ code: '23503' });
+
+    const { rows } = await db.owner.query<{ n: number }>(
+      'SELECT (SELECT count(*) FROM tenants) + (SELECT count(*) FROM users) AS n',
+    );
+    expect(Number(rows[0]?.n)).toBe(0);
+  });
+});
