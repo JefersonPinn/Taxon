@@ -113,6 +113,8 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-PRM-07 | Assinatura exige credencial | `report.sign` sem credencial dá `CREDENTIAL_REQUIRED`; credencial não verificada, expirada ou inativa também é recusada | U, I |
 | RN-PRM-08 | `can()` compartilhado é consistente | Mesma tabela de casos executada contra `can` do shared (front) e o guard (back) | U, C |
 | RN-PRM-09 | Catálogo de permissões sincronizado | O seed grava na tabela `permissions` exatamente o catálogo de `packages/shared`, é idempotente e corrige flags alteradas; um código no banco fora do catálogo interrompe a sincronização (remover permissão exige migration explícita) | I |
+| RN-PRM-10 | Perfis-modelo conforme o §6.4 | `PROFILE_TEMPLATES` do shared concede exatamente as permissões da tabela do PLANEJAMENTO §6.4, sem repetição e só da audiência do perfil | U |
+| RN-SEED-01 | Seed do tenant demo | Cria tenant demo com os perfis-modelo clonados, dono com todos os perfis LAB em escopo `TENANT`, espécies comuns e hemograma com faixa vigente para cão e gato em todo analito; rodar de novo não duplica nada | I |
 
 ### 4.3 Catálogo e faixas (CAT, RANGE, FORM)
 | ID | Regra | Casos de teste | Nível |
