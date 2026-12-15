@@ -7,6 +7,7 @@ export interface RequestAuth {
   readonly tenantId: string;
   readonly membershipId: string;
   readonly grants: readonly ProfileGrant[];
+  readonly mfaEnabled: boolean;
 }
 
 export type AuthenticatedRequest = Request & { auth: RequestAuth };

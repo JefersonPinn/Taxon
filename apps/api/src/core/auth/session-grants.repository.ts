@@ -14,7 +14,7 @@ import { TenantDatabase } from '../db/tenant-database.js';
 import type { AccessTokenSubject } from './access-token.service.js';
 
 const SESSAO_ATIVA = `
-  SELECT 1
+  SELECT u.mfa_enabled
     FROM memberships m
     JOIN users u ON u.id = m.user_id
     JOIN tenants t ON t.id = m.tenant_id
@@ -72,6 +72,12 @@ function escopo(l: {
   }
 }
 
+/** O que a sessão representa agora: perfis do vínculo e se o usuário tem MFA. */
+export interface SessionSnapshot {
+  readonly grants: readonly ProfileGrant[];
+  readonly mfaEnabled: boolean;
+}
+
 /**
  * Carrega, sob RLS do tenant do token, os perfis do vínculo — a cada request, para que
  * revogações valham na hora. `null` = sessão inválida (vínculo, usuário ou tenant inativo,
@@ -81,14 +87,21 @@ function escopo(l: {
 export class SessionGrantsRepository {
   constructor(private readonly db: TenantDatabase) {}
 
-  async load(subject: AccessTokenSubject): Promise<ProfileGrant[] | null> {
+  async load(subject: AccessTokenSubject): Promise<SessionSnapshot | null> {
     return await this.db.run(subject.tenantId, async (c) => {
-      const ativa = await c.query(SESSAO_ATIVA, [subject.membershipId, subject.userId]);
-      if (ativa.rowCount === 0) {
+      const ativa = await c.query<{ mfa_enabled: boolean }>(SESSAO_ATIVA, [
+        subject.membershipId,
+        subject.userId,
+      ]);
+      const sessao = ativa.rows[0];
+      if (sessao === undefined) {
         return null;
       }
       const { rows } = await c.query(PERFIS, [subject.membershipId]);
-      return rows.map((r) => linhaSchema.parse(r));
+      return {
+        grants: rows.map((r) => linhaSchema.parse(r)),
+        mfaEnabled: sessao.mfa_enabled,
+      };
     });
   }
 }

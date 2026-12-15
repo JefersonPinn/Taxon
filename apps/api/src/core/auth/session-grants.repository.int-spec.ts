@@ -49,7 +49,7 @@ describe('SessionGrantsRepository — perfis do vínculo lidos a cada request', 
       lab_unit_id: unidade,
     });
 
-    const grants = await repo.load(s);
+    const grants = (await repo.load(s))?.grants;
 
     expect(grants).toEqual([
       {
@@ -87,8 +87,8 @@ describe('SessionGrantsRepository — perfis do vínculo lidos a cada request', 
       clinic_branch_id: filial,
     });
 
-    const escoposLab = (await repo.load(s))?.map((g) => g.scope);
-    const escoposClinica = (await repo.load(sc))?.map((g) => g.scope);
+    const escoposLab = (await repo.load(s))?.grants.map((g) => g.scope);
+    const escoposClinica = (await repo.load(sc))?.grants.map((g) => g.scope);
 
     expect(escoposLab).toEqual([{ type: 'TENANT' }]);
     expect(escoposClinica).toEqual(
@@ -100,7 +100,19 @@ describe('SessionGrantsRepository — perfis do vínculo lidos a cada request', 
   });
 
   it('vínculo ativo sem perfis devolve lista vazia', async () => {
-    expect(await repo.load(await vinculo())).toEqual([]);
+    expect((await repo.load(await vinculo()))?.grants).toEqual([]);
+  });
+
+  it('informa se o usuário configurou MFA, lido a cada request', async () => {
+    const s = await vinculo();
+    const antes = (await repo.load(s))?.mfaEnabled;
+
+    await db.owner.query('UPDATE users SET mfa_enabled = true WHERE id = $1', [s.userId]);
+
+    expect({ antes, depois: (await repo.load(s))?.mfaEnabled }).toEqual({
+      antes: false,
+      depois: true,
+    });
   });
 
   it('ignora perfil desativado', async () => {
@@ -110,7 +122,7 @@ describe('SessionGrantsRepository — perfis do vínculo lidos a cada request', 
     await f.assignProfile(tenant, s.membershipId, perfil, { scope_type: 'TENANT' });
     await db.owner.query('UPDATE access_profiles SET is_active = false WHERE id = $1', [perfil]);
 
-    expect(await repo.load(s)).toEqual([]);
+    expect((await repo.load(s))?.grants).toEqual([]);
   });
 
   it.each([

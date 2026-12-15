@@ -34,14 +34,25 @@ describe('matriz de autenticação e autorização por rota', () => {
   let rotasProtegidas: RouteInfo[];
   let rotasComPermissao: (RouteInfo & { permission: NonNullable<RouteInfo['permission']> })[];
 
-  /** Cria usuário com vínculo no tenant e um perfil de escopo TENANT com as permissões dadas. */
-  async function usuario(tenant: string, permissoes: readonly PermissionCode[]): Promise<Usuario> {
+  const exigeMfa = (codes: readonly PermissionCode[]) =>
+    codes.some((c) => findPermission(c).requiresMfa);
+
+  /**
+   * Cria usuário com vínculo no tenant e um perfil de escopo TENANT com as permissões dadas.
+   * Por padrão, configura MFA quando alguma permissão o exige (RN-IDN-04).
+   */
+  async function usuario(
+    tenant: string,
+    permissoes: readonly PermissionCode[],
+    { mfa = exigeMfa(permissoes) }: { mfa?: boolean } = {},
+  ): Promise<Usuario> {
     const membershipId = await f.membership(tenant);
     const { rows } = await db.owner.query<{ user_id: string }>(
       'SELECT user_id FROM memberships WHERE id = $1',
       [membershipId],
     );
     const userId = rows[0]?.user_id ?? '';
+    await db.owner.query('UPDATE users SET mfa_enabled = $2 WHERE id = $1', [userId, mfa]);
     const perfil = await f.accessProfile(tenant, 'LAB');
     for (const code of permissoes) {
       await f.grantPermission(tenant, perfil, code);
@@ -148,6 +159,53 @@ describe('matriz de autenticação e autorização por rota', () => {
       const resposta = await chamar({ method: 'GET', path: '/fx/sem-declaracao' }, token);
 
       expect(resposta.status).toBe(403);
+    });
+  });
+
+  describe('[RN-IDN-04] MFA obrigatório por permissão', () => {
+    const rotasQueExigemMfa = () =>
+      rotasComPermissao.filter((r) => findPermission(r.permission.code).requiresMfa);
+
+    it('toda rota cuja permissão exige MFA responde 403 MFA_REQUIRED a quem não configurou MFA', async () => {
+      const resultados = await Promise.all(
+        rotasQueExigemMfa().map(async (r) => {
+          const { token } = await usuario(tenantA, [r.permission.code], { mfa: false });
+          const resposta = await chamar(r, token);
+          return {
+            rota: `${r.method} ${r.path}`,
+            status: resposta.status,
+            code: (resposta.body as { code?: string }).code,
+          };
+        }),
+      );
+
+      expect(rotasQueExigemMfa().length).toBeGreaterThan(0);
+      expect(resultados.filter((r) => r.status !== 403 || r.code !== 'MFA_REQUIRED')).toEqual([]);
+    });
+
+    it('rota cuja permissão não exige MFA atende quem não configurou MFA', async () => {
+      const { token } = await usuario(tenantA, ['catalog.manage'], { mfa: false });
+
+      expect((await chamar({ method: 'GET', path: '/fx/catalogo' }, token)).status).toBe(200);
+    });
+
+    it('sem a permissão, a resposta é 403 comum mesmo sem MFA (não revela o requisito)', async () => {
+      const { token } = await usuario(tenantA, ['catalog.manage'], { mfa: false });
+
+      const resposta = await chamar({ method: 'GET', path: '/fx/faturamento' }, token);
+
+      expect(resposta.status).toBe(403);
+      expect(resposta.body).toMatchObject({ code: 'FORBIDDEN' });
+    });
+
+    it('desativar o MFA vale na hora, sem esperar o token expirar', async () => {
+      const u = await usuario(tenantA, ['billing.manage']);
+      expect((await chamar({ method: 'GET', path: '/fx/faturamento' }, u.token)).status).toBe(200);
+
+      await db.owner.query('UPDATE users SET mfa_enabled = false WHERE id = $1', [u.userId]);
+
+      const resposta = await chamar({ method: 'GET', path: '/fx/faturamento' }, u.token);
+      expect(resposta.body).toMatchObject({ code: 'MFA_REQUIRED' });
     });
   });
 

@@ -6,6 +6,7 @@ import { CLOCK, type Clock } from '../time/clock.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
 import { PasswordHasher } from './password-hasher.js';
+import { PermissionRequirementsGuard } from './permission-requirements.guard.js';
 import { PermissionGuard } from './permission.guard.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
 import { StepTokenService } from './step-token.service.js';
@@ -13,7 +14,8 @@ import { Totp } from './totp.js';
 
 /**
  * Autenticação e autorização globais (PLANEJAMENTO §5.2, "Autorização por request").
- * A ordem dos APP_GUARD é a ordem de execução: autenticação (401) antes de permissão (403).
+ * A ordem dos APP_GUARD é a ordem de execução: autenticação (401), permissão (403) e então
+ * os requisitos extras da permissão (MFA_REQUIRED).
  */
 @Module({
   providers: [
@@ -39,6 +41,7 @@ import { Totp } from './totp.js';
     SessionGrantsRepository,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: PermissionRequirementsGuard },
   ],
   exports: [AccessTokenService, StepTokenService, SecretCipher, PasswordHasher, Totp],
 })

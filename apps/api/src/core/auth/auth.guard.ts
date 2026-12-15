@@ -36,11 +36,11 @@ export class AuthGuard implements CanActivate {
     const subject = await this.tokens.verify(token).catch(() => {
       throw new UnauthorizedException();
     });
-    const grants = await this.sessions.load(subject);
-    if (grants === null) {
+    const sessao = await this.sessions.load(subject);
+    if (sessao === null) {
       throw new UnauthorizedException();
     }
-    (request as AuthenticatedRequest).auth = { ...subject, grants };
+    (request as AuthenticatedRequest).auth = { ...subject, ...sessao };
     return true;
   }
 }

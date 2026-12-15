@@ -44,6 +44,12 @@ class AuthFixtureController {
     return 'ok';
   }
 
+  @Get('faturamento')
+  @RequirePermission('billing.manage')
+  faturamento(): string {
+    return 'ok';
+  }
+
   @Get('unidades/:id')
   @RequirePermission('order.read', UnidadeResolver)
   unidade(@Param('id') id: string): string {
