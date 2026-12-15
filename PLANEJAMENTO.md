@@ -266,13 +266,15 @@ taxon/
 - **WSL:** Node 26 via nvm, pnpm instalado com `npm i -g` (o Node 26 não traz corepack), PostgreSQL 16 do pacote `postgresql-16` do Ubuntu e, na Fase 6, `redis-server` do Ubuntu. Com `networkingMode=mirrored` no `.wslconfig`, os serviços ficam em `localhost` também para o Windows.
 - **Windows:**
   - PostgreSQL 16, como serviço do Windows;
-  - Redis via **Memurai Developer** (compatível com Redis 7.2.5), como serviço do Windows em `127.0.0.1:6379`.
+  - Redis via **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), como serviço do Windows em `127.0.0.1:6379`. A licença Developer só vale para desenvolvimento e teste.
     - **Atenção ao instalar:** o MSI do Memurai precisa ser iniciado **a partir de um processo já elevado** (terminal "Executar como administrador"). Iniciado de um terminal comum (por exemplo `winget install` sem elevação), as custom actions do instalador rodam com o token filtrado do usuário. Elas tentam extrair arquivos em `C:\Windows\Installer`, recebem acesso negado (`SFXCA: Failed to create temp directory. Error code 5`) e a instalação aborta com o erro 1603.
     - Comando que funciona, num terminal elevado: `msiexec /i Memurai-Developer-v4.1.2.msi /qn`;
-- Em ambos: Postgres com `btree_gist`, `citext` e `pgcrypto`; storage em sistema de arquivos com regras WORM;
-- e-mail com Mailpit nativo (Fase 6).
+- Em ambos:
+  - Postgres com `btree_gist`, `citext` e `pgcrypto`; bancos `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com `CREATEDB`/`CREATEROLE`;
+  - storage de laudos em sistema de arquivos com regras WORM; o object lock real é testado no CI e em staging com S3/MinIO (Fase 5);
+  - e-mail com Mailpit nativo (Fase 6).
 
-O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS, pnpm 12 e TypeScript 6.0 fixado, porque o `typescript-eslint` ainda não suporta o TS 7. Scripts: `pnpm db:migrate`, `pnpm db:seed` (tenant demo, perfis-modelo, espécies comuns e um hemograma canino/felino de exemplo) e `pnpm dev`.
+O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS, pnpm 12 e TypeScript 6.0 fixado, porque o `typescript-eslint` ainda não suporta o TS 7.
 
 ---
 
@@ -440,7 +442,8 @@ Convenções:
 ### 7.6 Laudos
 | Tabela | Colunas principais | Notas |
 |---|---|---|
-| `lab_reports` (AO) | tenant_id, id, order_item_id, version_number, result_revision, report_snapshot jsonb, header_snapshot jsonb, signer_user_id, signer_credential_snapshot jsonb, signed_at, signature_method (`ADVANCED_PLATFORM` / `ICP_BRASIL` futuro), signature_manifest jsonb, signature_value, snapshot_sha256, pdf_file_id, pdf_sha256, verification_code (unique global), independent_review bool, amendment_reason?, supersedes_report_id? | unique(tenant_id, order_item_id, version_number). CHECK: `version_number = 1` ⇔ `amendment_reason IS NULL`. A versão vigente é a de maior número (derivada, sem UPDATE) |
+| `lab_reports` (AO) | tenant_id, id, order_item_id, version_number, result_revision, report_snapshot jsonb, header_snapshot jsonb, signer_user_id, signer_credential_snapshot jsonb, signed_at, signature_method (`ADVANCED_PLATFORM` / `ICP_BRASIL` futuro), signature_manifest jsonb, signature_value, snapshot_sha256, verification_code (unique global), independent_review bool, amendment_reason?, supersedes_report_id?, nullified | unique(tenant_id, order_item_id, version_number). CHECK: `version_number = 1` ⇔ `amendment_reason IS NULL`. A versão vigente é a de maior número (derivada, sem UPDATE). `nullified` só é verdadeiro numa versão de anulação (§10.5), definido no insert |
+| `lab_report_artifacts` (AO) | tenant_id, id, report_id, pdf_file_id, pdf_sha256 | unique(tenant_id, report_id). Gravada pelo worker de PDF depois da assinatura (§10.1), já que `lab_reports` não aceita `UPDATE` |
 
 ### 7.7 Notificações
 | Tabela | Colunas principais |
@@ -630,7 +633,7 @@ O MVP implementa `ADVANCED_PLATFORM`. `ICP_BRASIL_PADES` fica para o roadmap.
 - Gera uma nova `lab_reports` com `version_number + 1` e `supersedes_report_id`. O PDF novo traz "Retificação nº N — motivo: … — substitui a versão N-1 de dd/mm/aaaa".
 - A versão anterior continua acessível e a verificação pública mostra "SUBSTITUÍDA pela versão N".
 - Notifica a clínica com destaque.
-- "Tornar sem efeito" é uma retificação que tem uma flag `nullified` no snapshot e um PDF de cancelamento.
+- "Tornar sem efeito" é uma retificação: uma nova versão gravada já com `nullified = true` (coluna e snapshot) e um PDF de cancelamento. Nenhuma versão existente é alterada.
 
 ### 10.6 Laudo consolidado do pedido
 É um PDF gerado sob demanda que junta as versões vigentes de cada item liberado, numa capa com índice. **Não é assinado de novo**: ele referencia os códigos de verificação de cada laudo individual. É marcado como "documento de conveniência".
@@ -814,15 +817,8 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
   - RLS e políticas;
   - papéis do banco e GRANT/REVOKE.
 - Seed: permissões, perfis-modelo, tenant demo, espécies comuns, exame de hemograma com faixas de cão e gato.
-- **Testes de banco:**
-  - `UPDATE/DELETE` em `audit_logs` falha;
-  - FK cruzando tenants falha;
-  - RLS isola tenants;
-  - faixas sobrepostas são rejeitadas;
-  - resultado travado não é alterado;
-  - item duplicado em lote é rejeitado.
 
-**Aceite:** os testes de banco passam; `drizzle-kit check` não aponta divergência.
+**Aceite:** os testes de banco da fase (`PLANO_DE_TESTES.md` §15) passam; schema e migrations sem divergência.
 
 ### Fase 2 — Identidade, tenancy, permissões e auditoria
 - Login, MFA (TOTP), refresh rotativo, troca de tenant, *step-up*.

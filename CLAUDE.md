@@ -8,6 +8,8 @@ Documentos de referência (leia antes de mudar comportamento):
 
 Se uma tarefa contrariar esses documentos, **pare e pergunte**. Não "resolva" a divergência por conta própria. Quando uma decisão nova for tomada, atualize o documento correspondente no mesmo PR.
 
+**Cada informação vive em um único documento.** Este arquivo guarda só convenções (de código e de como seguir o plano); decisões, metas, fases e infra ficam nos dois planos. Nunca copie conteúdo de um para outro: referencie a seção (ex.: "metas em `PLANO_DE_TESTES.md` §13.1").
+
 ---
 
 ## 1. Comandos
@@ -20,29 +22,22 @@ pnpm dev                            # api + web
 
 pnpm typecheck                      # tsc --noEmit em todos os pacotes
 pnpm lint                           # eslint + dependency-cruiser (fronteiras de camada)
-pnpm test                           # todos os testes (roda no pre-push)
-pnpm test:unit                      # vitest — domínio e shared, sem I/O
-pnpm test:int                       # vitest contra o Postgres local real (TEST_DATABASE_URL)
+pnpm test                           # todos os testes + gates de cobertura (roda no pre-push)
+pnpm test:unit                      # vitest — domínio e shared, sem I/O (sem cobertura)
+pnpm test:int                       # vitest contra o Postgres local real (sem cobertura)
+pnpm test:mutation                  # Stryker (escopo e limites: PLANO_DE_TESTES §13.2)
+pnpm test:trace                     # todo ID citado existe na matriz; fases concluídas têm teste
 pnpm test:e2e                       # Playwright, fluxo completo (Fase 7)
-pnpm test:mutation                  # Stryker em packages/shared e camadas de domínio
 pnpm --filter <pacote> exec vitest run <arquivo>   # rodar um teste específico
 pnpm format                         # prettier
 ```
 
-### Ambiente local (sem Docker)
-Os serviços rodam **nativos**, sem Docker, em um de dois ambientes suportados: **WSL2 (Ubuntu 24.04)** ou **Windows**. O ambiente deve ser um só por clone (não misture Node do Windows com repo no WSL).
+### Ambiente local
+- A infraestrutura local (serviços, versões, instalação em WSL2 ou Windows) está em `PLANEJAMENTO.md` §5.3.
+- Sem Docker no ambiente local. Um único ambiente por clone: não misture Node do Windows com repositório no WSL.
+- Não atualize o TypeScript (fixado em 6.0) sem verificar o suporte do `typescript-eslint`.
 
-| Serviço | Local | Observação |
-|---|---|---|
-| Node | **26 LTS** + pnpm 12 | `.node-version`. O Node 26 não traz corepack: instale o pnpm com `npm i -g pnpm@<versão do packageManager>`. No WSL, use nvm |
-| TypeScript | **6.0.x fixado** | O `typescript-eslint` ainda não suporta o TS 7. Não atualize sem verificar |
-| PostgreSQL 16 | WSL: pacote `postgresql-16` do Ubuntu (systemd). Windows: serviço `postgresql-x64-16` | Banco `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com CREATEDB/CREATEROLE |
-| Redis (Fase 6) | WSL: `redis-server` do Ubuntu. Windows: **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), serviço `Memurai` | Em `127.0.0.1:6379`. Memurai: licença só para dev/teste; instale a partir de um terminal **elevado** (ver PLANEJAMENTO §5.3) |
-| Storage de laudos | adapter de sistema de arquivos com regras WORM em dev | O object lock real é testado no CI e em staging com S3/MinIO (Fase 5) |
-
-O **CI (GitHub Actions)** usa containers (`postgres:16`) na máquina do GitHub e roda os mesmos testes.
-
-Antes de declarar uma tarefa concluída, rode `pnpm typecheck && pnpm lint && pnpm test` e informe o resultado real. Se algo falhar ou não tiver sido executado, diga isso explicitamente.
+Antes de declarar uma tarefa concluída, rode `pnpm typecheck && pnpm lint && pnpm test && pnpm test:trace` (e `pnpm test:mutation` se alterou `packages/shared` ou `*/domain/**`) e informe o resultado real. Se algo falhar ou não tiver sido executado, diga isso explicitamente.
 
 ---
 
@@ -259,22 +254,18 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 | Tipo | Sufixo | Onde | I/O |
 |---|---|---|---|
 | Unitário | `*.spec.ts(x)` | ao lado do arquivo | nenhum |
-| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/` ou ao lado do adapter | Postgres local real (CI: container) |
+| Integração (API/DB/fila) | `*.int-spec.ts` | `apps/api/test/integration/`, `apps/api/test/db/` (testes de banco) ou ao lado do adapter | Postgres local real (CI: container) |
 | Contrato/introspecção | `*.contract-spec.ts` | `apps/api/test/contract/` | app em memória + DB |
 | E2E | `*.e2e.ts` | `apps/web/e2e/` | stack completa |
 | Propriedade | `*.prop-spec.ts` | ao lado do arquivo | nenhum |
 
 - **Estrutura Arrange / Act / Assert**, com um comportamento por teste e nome em pt-BR descrevendo a regra.
 - Dados de teste vêm de **builders** (`anExamOrder().withItem(aHemograma()).inStatus('EM_ANALISE').build()`). Nada de objetos literais gigantes repetidos.
-- **Não use mock de banco.** Integração roda contra Postgres real (o local em dev; um container no CI), com um banco clonado de template por arquivo. Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
+- **Não use mock de banco.** Integração roda contra Postgres real, com banco próprio por arquivo (`PLANO_DE_TESTES.md` §11.1). Mocks e fakes só existem nas **portas** (Clock, Kms, canais de notificação, storage em unit).
 - Testes são determinísticos: `FixedClock`, `SequentialIdGenerator` e chave de assinatura fixa. Não pode haver `sleep`. Para assíncrono, use espera por condição.
-- Testes são independentes de ordem e rodam em paralelo. Cada arquivo de integração recebe um banco clonado de template.
-- Toda regra listada na matriz do `PLANO_DE_TESTES.md` §4 tem um teste que referencia seu ID no nome do `describe` (ex.: `describe('[RN-RANGE-03] sem faixa → SEM_REFERENCIA')`).
-- **Metas de cobertura** (o CI bloqueia abaixo delas):
-  - `packages/shared` e `*/domain/**`: ≥ 95% de linhas e ≥ 90% de branches;
-  - `application/**`: ≥ 90%;
-  - global: ≥ 85%;
-  - **mutation score (Stryker) ≥ 80%** em `packages/shared` e `*/domain/**`.
+- Testes são independentes de ordem e rodam em paralelo.
+- Toda regra listada na matriz do `PLANO_DE_TESTES.md` §4 tem um teste que referencia seu ID no nome do `describe` (ex.: `describe('[RN-RANGE-03] sem faixa → SEM_REFERENCIA')`). Regra nova entra na matriz no mesmo PR; o `pnpm test:trace` cobra os dois sentidos.
+- Cobertura e mutação têm gates que bloqueiam o CI (metas e escopo: `PLANO_DE_TESTES.md` §13). Não baixe threshold nem adicione exclusão para passar: exclusão só para entrypoint, composição ou código declarativo, com o motivo comentado na configuração.
 
 ---
 
@@ -285,7 +276,7 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 - Commit, push ou PR só acontecem quando o usuário pedir.
 - Checklist de PR:
   - [ ] Os testes foram escritos antes da implementação (o histórico mostra o ciclo).
-  - [ ] Typecheck, lint, testes, cobertura e mutation estão verdes.
+  - [ ] Typecheck, lint, testes, cobertura, mutation e rastreabilidade estão verdes.
   - [ ] Tabela nova tem tenant_id, PK/FK compostas, RLS e entrada no teste de introspecção.
   - [ ] Endpoint novo tem `@RequirePermission`/`@Public` e testes 401/403/cross-tenant.
   - [ ] Mutação nova grava auditoria e, se necessário, outbox.
@@ -298,7 +289,7 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
 
 Uma tarefa só está pronta quando:
 1. o comportamento está especificado por testes que falharam antes e passam agora;
-2. `pnpm typecheck && pnpm lint && pnpm test` passa localmente, com a saída informada;
+2. os comandos de verificação da §1 passam localmente, com a saída informada;
 3. as regras da §6 continuam cobertas: os testes de introspecção (tenant, permissão, append-only) passam;
 4. não há `TODO` sem issue vinculada, código morto nem log de debug;
 5. a documentação foi atualizada quando houve decisão nova.
