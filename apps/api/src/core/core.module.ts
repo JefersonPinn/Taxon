@@ -1,5 +1,7 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import pg from 'pg';
+import { ProblemDetailsFilter } from './errors/problem-details.filter.js';
 import { APP_CONFIG, loadConfig, type AppConfig } from './config/config.js';
 import { DB_POOL, TenantDatabase } from './db/tenant-database.js';
 import { CLOCK, SystemClock } from './time/clock.js';
@@ -16,6 +18,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
       useFactory: (config: AppConfig) => new pg.Pool({ connectionString: config.databaseUrl }),
     },
     TenantDatabase,
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
   exports: [APP_CONFIG, CLOCK, DB_POOL, TenantDatabase],
 })

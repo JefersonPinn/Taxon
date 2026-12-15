@@ -1,11 +1,13 @@
-import { createHash, createPrivateKey, createPublicKey, type KeyObject } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
 import type { Clock } from '../time/clock.js';
+import { loadSigningKey, type SigningKey } from './signing-key.js';
 
 /** Validade do access token (PLANEJAMENTO §5.2). */
 const VALIDADE_MS = 15 * 60_000;
 const ALG = 'EdDSA';
+/** Tipo do JWT (RFC 9068): impede que outro token da API seja aceito como access token. */
+const TIPO = 'at+jwt';
 
 export interface AccessTokenSubject {
   readonly userId: string;
@@ -23,43 +25,36 @@ const claimsSchema = z.object({
   membership_id: z.uuid(),
 });
 
-/** kid = thumbprint RFC 7638 da chave pública, para permitir rotação sem configuração extra. */
-function thumbprint(publicKey: KeyObject): string {
-  const { crv, x } = publicKey.export({ format: 'jwk' });
-  return createHash('sha256')
-    .update(JSON.stringify({ crv, kty: 'OKP', x }))
-    .digest('base64url');
-}
-
 /** Emite e valida o access JWT (sub, tenant_id, membership_id — PLANEJAMENTO §6.1). */
 export class AccessTokenService {
-  readonly keyId: string;
-  private readonly privateKey: KeyObject;
-  private readonly publicKey: KeyObject;
+  private readonly key: SigningKey;
 
   constructor(
     privateKeyPem: string,
     private readonly clock: Clock,
   ) {
-    this.privateKey = createPrivateKey(privateKeyPem);
-    this.publicKey = createPublicKey(this.privateKey);
-    this.keyId = thumbprint(this.publicKey);
+    this.key = loadSigningKey(privateKeyPem);
+  }
+
+  get keyId(): string {
+    return this.key.keyId;
   }
 
   async issue(subject: AccessTokenSubject): Promise<string> {
     const agora = this.clock.now();
     return await new SignJWT({ tenant_id: subject.tenantId, membership_id: subject.membershipId })
-      .setProtectedHeader({ alg: ALG, kid: this.keyId, typ: 'at+jwt' })
+      .setProtectedHeader({ alg: ALG, kid: this.key.keyId, typ: TIPO })
       .setSubject(subject.userId)
       .setIssuedAt(agora)
       .setExpirationTime(new Date(agora.getTime() + VALIDADE_MS))
-      .sign(this.privateKey);
+      .sign(this.key.privateKey);
   }
 
   async verify(token: string): Promise<AccessTokenSubject> {
     try {
-      const { payload } = await jwtVerify(token, this.publicKey, {
+      const { payload } = await jwtVerify(token, this.key.publicKey, {
         algorithms: [ALG],
+        typ: TIPO,
         currentDate: this.clock.now(),
         requiredClaims: ['exp', 'iat'],
       });

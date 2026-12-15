@@ -9,6 +9,8 @@ function ehChaveEd25519(pem: string): boolean {
   }
 }
 
+const CHAVE_MFA_INVALIDA = 'deve ter 32 bytes em base64';
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -19,6 +21,10 @@ const envSchema = z.object({
     .string({ error: 'obrigatória' })
     .transform((valor) => valor.replaceAll('\\n', '\n'))
     .refine(ehChaveEd25519, 'deve ser uma chave privada Ed25519 em PEM'),
+  AUTH_MFA_ENCRYPTION_KEY: z
+    .string({ error: CHAVE_MFA_INVALIDA })
+    .regex(/^[A-Za-z0-9+/]{43}=$/, CHAVE_MFA_INVALIDA)
+    .transform((valor) => Buffer.from(valor, 'base64')),
 });
 
 export interface AppConfig {
@@ -27,6 +33,8 @@ export interface AppConfig {
   readonly databaseUrl: string;
   /** PEM PKCS#8 Ed25519 que assina o access JWT (PLANEJAMENTO §5.2). */
   readonly jwtPrivateKey: string;
+  /** Chave AES-256 da plataforma que cifra o segredo TOTP dos usuários. */
+  readonly mfaEncryptionKey: Buffer;
 }
 
 export const APP_CONFIG = Symbol('AppConfig');
@@ -43,11 +51,12 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       .join('; ');
     throw new Error(`Configuração inválida — ${problemas}`);
   }
-  const { NODE_ENV, PORT, DATABASE_URL, AUTH_JWT_PRIVATE_KEY } = resultado.data;
+  const d = resultado.data;
   return {
-    nodeEnv: NODE_ENV,
-    port: PORT,
-    databaseUrl: DATABASE_URL,
-    jwtPrivateKey: AUTH_JWT_PRIVATE_KEY,
+    nodeEnv: d.NODE_ENV,
+    port: d.PORT,
+    databaseUrl: d.DATABASE_URL,
+    jwtPrivateKey: d.AUTH_JWT_PRIVATE_KEY,
+    mfaEncryptionKey: d.AUTH_MFA_ENCRYPTION_KEY,
   };
 }

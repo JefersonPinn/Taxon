@@ -101,6 +101,21 @@ describe('AccessTokenService (PLANEJAMENTO §5.2 e §6.1)', () => {
     await expect(tokens.verify(incompleto)).rejects.toBeInstanceOf(InvalidAccessTokenError);
   });
 
+  it('recusa token de outro tipo assinado com a mesma chave (ex.: token de etapa do login)', async () => {
+    const { tokens } = montar();
+    const deEtapa = await new SignJWT({
+      tenant_id: SUJEITO.tenantId,
+      membership_id: SUJEITO.membershipId,
+    })
+      .setProtectedHeader({ alg: 'EdDSA', kid: tokens.keyId, typ: 'step+jwt' })
+      .setSubject(SUJEITO.userId)
+      .setIssuedAt(INICIO)
+      .setExpirationTime(new Date(INICIO.getTime() + 60_000))
+      .sign(await importPKCS8(CHAVE, 'EdDSA'));
+
+    await expect(tokens.verify(deEtapa)).rejects.toBeInstanceOf(InvalidAccessTokenError);
+  });
+
   it('recusa texto que não é JWT', async () => {
     await expect(montar().tokens.verify('nao-e-jwt')).rejects.toBeInstanceOf(
       InvalidAccessTokenError,
