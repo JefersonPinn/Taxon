@@ -105,7 +105,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-PRM-02 | Sem a permissão, 403 | Matriz gerada: para cada rota, token com todas as permissões **exceto** a exigida dá 403 | C |
 | RN-PRM-03 | Escopo por unidade | Perfil com escopo `LAB_UNIT=X` acessa pedido processado em X e recebe 404/403 em Y | U (`can`), I |
 | RN-PRM-04 | Escopo por clínica e filial | Vet com escopo `CLINIC_BRANCH=F1` não vê pedidos de F2; com escopo `CLINIC`, vê ambas | U, I |
-| RN-PRM-05 | Audiência de perfil | Perfil `CLINIC` não aceita permissão `LAB` (`PROFILE_AUDIENCE_MISMATCH`) nem escopo `LAB_UNIT` | U, I (DB CHECK) |
+| RN-PRM-05 | Audiência de perfil | Perfil só aceita permissões da sua audiência e escopos compatíveis (`LAB` → `TENANT`/`LAB_UNIT`; `CLINIC` → `CLINIC`/`CLINIC_BRANCH`), senão `PROFILE_AUDIENCE_MISMATCH`; trocar a audiência de perfil com permissões ou atribuições incompatíveis também é recusado | U, I (trigger) |
 | RN-PRM-06 | Acúmulo de perfis | Usuário com Técnico + RT + Gerente pode executar as permissões de todos; a auditoria registra **todos os perfis concedentes** da permissão usada | U, I |
 | RN-PRM-07 | Assinatura exige credencial | `report.sign` sem credencial dá `CREDENTIAL_REQUIRED`; credencial não verificada, expirada ou inativa também é recusada | U, I |
 | RN-PRM-08 | `can()` compartilhado é consistente | Mesma tabela de casos executada contra `can` do shared (front) e o guard (back) | U, C |

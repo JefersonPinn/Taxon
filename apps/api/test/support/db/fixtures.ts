@@ -308,4 +308,39 @@ export class DbFixtures {
       ...over,
     });
   }
+
+  async accessProfile(tenantId: string, audience: 'LAB' | 'CLINIC'): Promise<string> {
+    const n = this.next();
+    return this.insert('access_profiles', { tenant_id: tenantId, name: `Perfil ${n}`, audience });
+  }
+
+  async membership(tenantId: string, memberType: 'LAB' | 'CLINIC' = 'LAB'): Promise<string> {
+    const userId = await this.user();
+    return this.insert('memberships', {
+      tenant_id: tenantId,
+      user_id: userId,
+      member_type: memberType,
+    });
+  }
+
+  async grantPermission(tenantId: string, profileId: string, code: string): Promise<void> {
+    await this.db.query(
+      'INSERT INTO access_profile_permissions (tenant_id, profile_id, permission_code) VALUES ($1, $2, $3)',
+      [tenantId, profileId, code],
+    );
+  }
+
+  async assignProfile(
+    tenantId: string,
+    membershipId: string,
+    profileId: string,
+    scope: Record<string, unknown>,
+  ): Promise<string> {
+    return this.insert('membership_profiles', {
+      tenant_id: tenantId,
+      membership_id: membershipId,
+      profile_id: profileId,
+      ...scope,
+    });
+  }
 }
