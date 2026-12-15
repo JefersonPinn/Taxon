@@ -48,7 +48,7 @@
 | Finalidade | Ferramenta | Observações |
 |---|---|---|
 | Runner unit/integração (api, shared, web) | **Vitest** | API Nest com `unplugin-swc` (decorators e metadata); `pool: 'forks'` na integração |
-| Banco, Redis e storage reais | **Local:** PostgreSQL 16 nativo e Memurai (compatível com Redis 7.2), ambos serviços do Windows. **CI:** service containers do GitHub Actions | Postgres 16 com as mesmas extensões de produção. Sem Docker no ambiente local |
+| Banco, Redis e storage reais | **Local:** PostgreSQL 16 e Redis nativos, no WSL2 (pacotes do Ubuntu) ou no Windows (serviço do Postgres e Memurai, compatível com Redis 7.2). **CI:** service containers do GitHub Actions | Postgres 16 com as mesmas extensões de produção. Sem Docker no ambiente local |
 | HTTP | **Supertest** sobre `INestApplication` | |
 | Propriedades | **fast-check** | Integrado ao Vitest |
 | Mutação | **Stryker** (`@stryker-mutator/vitest-runner`) | Incremental no PR, completo no nightly |

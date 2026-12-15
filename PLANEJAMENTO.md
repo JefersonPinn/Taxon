@@ -262,12 +262,14 @@ taxon/
 | Validação | Zod em `packages/shared`, usado no front (RHF) e no back (pipe Nest) | Fonte única. |
 
 ### 5.3 Infra local
-**Sem Docker nem WSL** (decisão de 2026-12-10). Os serviços rodam nativos no Windows:
-- PostgreSQL 16, como serviço do Windows, com `btree_gist`, `citext` e `pgcrypto`;
-- Redis via **Memurai Developer** (compatível com Redis 7.2.5), como serviço do Windows em `127.0.0.1:6379`.
-  - **Atenção ao instalar:** o MSI do Memurai precisa ser iniciado **a partir de um processo já elevado** (terminal "Executar como administrador"). Iniciado de um terminal comum (por exemplo `winget install` sem elevação), as custom actions do instalador rodam com o token filtrado do usuário. Elas tentam extrair arquivos em `C:\Windows\Installer`, recebem acesso negado (`SFXCA: Failed to create temp directory. Error code 5`) e a instalação aborta com o erro 1603.
-  - Comando que funciona, num terminal elevado: `msiexec /i Memurai-Developer-v4.1.2.msi /qn`;
-- storage em sistema de arquivos com regras WORM;
+**Sem Docker** (decisão de 2026-12-10). Os serviços rodam nativos. Em 2026-12-15 o **WSL2 (Ubuntu 24.04)** passou a ser ambiente suportado ao lado do Windows; cada clone usa um só ambiente.
+- **WSL:** Node 26 via nvm, pnpm instalado com `npm i -g` (o Node 26 não traz corepack), PostgreSQL 16 do pacote `postgresql-16` do Ubuntu e, na Fase 6, `redis-server` do Ubuntu. Com `networkingMode=mirrored` no `.wslconfig`, os serviços ficam em `localhost` também para o Windows.
+- **Windows:**
+  - PostgreSQL 16, como serviço do Windows;
+  - Redis via **Memurai Developer** (compatível com Redis 7.2.5), como serviço do Windows em `127.0.0.1:6379`.
+    - **Atenção ao instalar:** o MSI do Memurai precisa ser iniciado **a partir de um processo já elevado** (terminal "Executar como administrador"). Iniciado de um terminal comum (por exemplo `winget install` sem elevação), as custom actions do instalador rodam com o token filtrado do usuário. Elas tentam extrair arquivos em `C:\Windows\Installer`, recebem acesso negado (`SFXCA: Failed to create temp directory. Error code 5`) e a instalação aborta com o erro 1603.
+    - Comando que funciona, num terminal elevado: `msiexec /i Memurai-Developer-v4.1.2.msi /qn`;
+- Em ambos: Postgres com `btree_gist`, `citext` e `pgcrypto`; storage em sistema de arquivos com regras WORM;
 - e-mail com Mailpit nativo (Fase 6).
 
 O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS, pnpm 12 e TypeScript 6.0 fixado, porque o `typescript-eslint` ainda não suporta o TS 7. Scripts: `pnpm db:migrate`, `pnpm db:seed` (tenant demo, perfis-modelo, espécies comuns e um hemograma canino/felino de exemplo) e `pnpm dev`.

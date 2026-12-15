@@ -30,14 +30,14 @@ pnpm format                         # prettier
 ```
 
 ### Ambiente local (sem Docker)
-Os serviços rodam **nativos no Windows**. Não use Docker nem WSL no ambiente local.
+Os serviços rodam **nativos**, sem Docker, em um de dois ambientes suportados: **WSL2 (Ubuntu 24.04)** ou **Windows**. O ambiente deve ser um só por clone (não misture Node do Windows com repo no WSL).
 
 | Serviço | Local | Observação |
 |---|---|---|
-| Node | **26 LTS** + pnpm 12 | `.node-version` |
+| Node | **26 LTS** + pnpm 12 | `.node-version`. O Node 26 não traz corepack: instale o pnpm com `npm i -g pnpm@<versão do packageManager>`. No WSL, use nvm |
 | TypeScript | **6.0.x fixado** | O `typescript-eslint` ainda não suporta o TS 7. Não atualize sem verificar |
-| PostgreSQL 16 | serviço Windows `postgresql-x64-16` | Banco `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com CREATEDB/CREATEROLE |
-| Redis | **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), serviço `Memurai` em `127.0.0.1:6379` | Licença só para desenvolvimento e teste. Instale a partir de um terminal **elevado** (ver PLANEJAMENTO §5.3) |
+| PostgreSQL 16 | WSL: pacote `postgresql-16` do Ubuntu (systemd). Windows: serviço `postgresql-x64-16` | Banco `taxon` (dev) e `taxon_test` (testes), usuário `taxon` com CREATEDB/CREATEROLE |
+| Redis (Fase 6) | WSL: `redis-server` do Ubuntu. Windows: **Memurai Developer 4.1.2** (compatível com Redis 7.2.5), serviço `Memurai` | Em `127.0.0.1:6379`. Memurai: licença só para dev/teste; instale a partir de um terminal **elevado** (ver PLANEJAMENTO §5.3) |
 | Storage de laudos | adapter de sistema de arquivos com regras WORM em dev | O object lock real é testado no CI e em staging com S3/MinIO (Fase 5) |
 
 O **CI (GitHub Actions)** usa containers (`postgres:16`) na máquina do GitHub e roda os mesmos testes.
