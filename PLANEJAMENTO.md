@@ -302,8 +302,12 @@ membership_profiles (membership × profile × escopo)
    escopo: TENANT | LAB_UNIT(lab_unit_id) | CLINIC(clinic_id) | CLINIC_BRANCH(clinic_branch_id)
 ```
 
-- Cada permissão tem uma `audience`: `LAB` ou `CLINIC`. Um perfil de audiência `CLINIC` só aceita permissões `CLINIC` e só pode ter escopo de clínica ou filial (garantido por check constraint e pela aplicação).
-- **Avaliação:** `can(user, permission, resource)` verifica se algum perfil concede a permissão **e** se o escopo cobre o recurso. Por exemplo, um pedido cuja unidade de processamento é X exige escopo `TENANT` ou `LAB_UNIT = X`.
+- Cada permissão tem uma `audience`: `LAB` ou `CLINIC`. O perfil só aceita permissões da sua audiência e escopos compatíveis: perfil `LAB` → `TENANT` ou `LAB_UNIT`; perfil `CLINIC` → `CLINIC` ou `CLINIC_BRANCH` (garantido no banco e pela aplicação).
+- **Avaliação:** `authorize(perfis, permission, resource)` verifica se algum perfil concede a permissão **e** se o escopo cobre o recurso, e devolve os perfis concedentes e os escopos usados (para a auditoria, §6.5). `can()` é o atalho booleano usado pelo front. Cobertura de escopo:
+  - `TENANT` cobre qualquer recurso do tenant;
+  - `LAB_UNIT = X` cobre recurso ligado à unidade X. O resolver de cada endpoint informa quais unidades contam (ex.: pedido → unidade de processamento; amostra em trânsito → unidade atual); basta cobrir uma delas;
+  - `CLINIC = C` cobre recurso da clínica C, em qualquer filial; `CLINIC_BRANCH = F` cobre só recurso da filial F;
+  - recurso de nível tenant (sem unidade nem clínica: catálogo, faixas, configurações) só é coberto por `TENANT`.
 - **Requisitos extras** em algumas permissões, verificados num guard dedicado:
   - `report.sign` e `report.amend`: credencial profissional ativa e verificada + MFA + reautenticação no ato.
   - `billing.manage`: MFA.
