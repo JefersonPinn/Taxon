@@ -1,0 +1,19 @@
+import { generateKeyPairSync } from 'node:crypto';
+import type { AppConfig } from '../../../src/core/config/config.js';
+import { testServerUrl, urlForDatabase } from '../db/urls.js';
+
+/** Chave Ed25519 efêmera do processo de teste — nunca a do .env. */
+export const TEST_JWT_PRIVATE_KEY = generateKeyPairSync('ed25519').privateKey.export({
+  type: 'pkcs8',
+  format: 'pem',
+});
+
+/** Config da API para testes, apontando para o banco do arquivo de teste. */
+export function testAppConfig(database = 'postgres'): AppConfig {
+  return {
+    nodeEnv: 'test',
+    port: 0,
+    databaseUrl: urlForDatabase(testServerUrl(), database),
+    jwtPrivateKey: TEST_JWT_PRIVATE_KEY,
+  };
+}

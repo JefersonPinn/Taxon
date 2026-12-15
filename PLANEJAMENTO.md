@@ -254,6 +254,8 @@ taxon/
 | Isolamento | FK composta `(tenant_id, id)` + **RLS do Postgres** (`current_setting('app.tenant_id')`) + filtro na aplicação | Defesa em profundidade com três camadas. |
 | Papéis do banco | `taxon_migrator` (DDL), `taxon_app` (sem `UPDATE/DELETE/TRUNCATE` em tabelas append-only; sem `BYPASSRLS`) e `taxon_readonly` | Mínimo privilégio. |
 | Auth | Access JWT de 15 min + refresh token rotativo (cookie httpOnly, SameSite=strict), argon2id, TOTP | MFA obrigatório para quem tem `report.sign`, `report.amend` ou `billing.manage`. |
+| Bibliotecas de auth | JWT com `jose` (EdDSA/Ed25519, `kid` para rotação); argon2id pelo `crypto.argon2` nativo do Node (hash em formato PHC); TOTP com `otpauth` | Sem addon nativo para compilar; dependências mínimas e mantidas. |
+| Autorização por request | Guards globais (`APP_GUARD`): autenticação → 401; permissão → 403. Perfis e status do vínculo lidos do banco a cada request (o token não carrega permissões); recurso de outro tenant → 404 pelo RLS | Revogação vale na hora; rota sem declaração é negada em execução (fail-closed), não só no teste. |
 | Eventos | **Transactional outbox** (`domain_events`) → relay → BullMQ | Nenhuma notificação se perde nem é enviada para uma transação revertida. |
 | PDF | Playwright (Chromium headless) num worker separado, renderizando HTML/CSS próprio | Fidelidade tipográfica; isola o processo pesado. |
 | Storage | S3-compatível com Object Lock em produção; adapter de sistema de arquivos com regras WORM em dev | WORM para laudos (§4.4). A edição comunitária do MinIO não distribui mais binários prontos. |

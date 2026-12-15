@@ -1,0 +1,41 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { APP_CONFIG } from '../../src/core/config/config.js';
+import { RoutesFixtureModule } from '../fixtures/routes/fixture.module.js';
+import { testAppConfig } from '../support/app/test-config.js';
+import { findRouteViolations } from '../support/contract/route-guardian.js';
+
+async function montar(modulo: unknown): Promise<INestApplication> {
+  const ref = await Test.createTestingModule({ imports: [modulo as never] })
+    .overrideProvider(APP_CONFIG)
+    .useValue(testAppConfig())
+    .compile();
+  const app = ref.createNestApplication();
+  await app.init();
+  return app;
+}
+
+describe('[RN-PRM-01] todo endpoint declara permissão ou @Public', () => {
+  let app: INestApplication | undefined;
+
+  afterEach(async () => {
+    await app?.close();
+  });
+
+  it('detecta rota sem declaração e rota pública que também exige permissão', async () => {
+    app = await montar(RoutesFixtureModule);
+
+    expect(findRouteViolations(app)).toEqual([
+      { route: 'POST /fixture/sem-declaracao', problem: 'SEM_DECLARACAO' },
+      { route: 'GET /fixture/ambigua', problem: 'PUBLICA_E_COM_PERMISSAO' },
+    ]);
+  });
+
+  it('nenhuma rota da aplicação fica sem declaração', async () => {
+    app = await montar(AppModule);
+
+    expect(findRouteViolations(app)).toEqual([]);
+  });
+});

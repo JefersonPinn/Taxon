@@ -1,9 +1,16 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.js';
+
+const pem = (tipo: 'ed25519' | 'x25519') =>
+  generateKeyPairSync(tipo as 'ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+const CHAVE = pem('ed25519');
 
 const ENV_VALIDO = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgres://taxon:senha@localhost:5432/taxon',
+  AUTH_JWT_PRIVATE_KEY: CHAVE,
 };
 
 describe('loadConfig', () => {
@@ -14,7 +21,34 @@ describe('loadConfig', () => {
       nodeEnv: 'development',
       port: 3000,
       databaseUrl: 'postgres://taxon:senha@localhost:5432/taxon',
+      jwtPrivateKey: CHAVE,
     });
+  });
+
+  it('aceita a chave do JWT com quebras de linha escapadas (\\n), como vem de um .env', () => {
+    const escapada = CHAVE.replaceAll('\n', '\\n');
+
+    expect(loadConfig({ ...ENV_VALIDO, AUTH_JWT_PRIVATE_KEY: escapada }).jwtPrivateKey).toBe(CHAVE);
+  });
+
+  it('recusa iniciar sem a chave do JWT', () => {
+    expect(() => loadConfig({ ...ENV_VALIDO, AUTH_JWT_PRIVATE_KEY: undefined })).toThrow(
+      /AUTH_JWT_PRIVATE_KEY/,
+    );
+  });
+
+  it('recusa chave do JWT que não seja Ed25519, sem expor o valor', () => {
+    const outra = pem('x25519');
+
+    expect(() => loadConfig({ ...ENV_VALIDO, AUTH_JWT_PRIVATE_KEY: outra })).toThrow(
+      /^Configuração inválida — AUTH_JWT_PRIVATE_KEY: deve ser uma chave privada Ed25519 em PEM$/,
+    );
+  });
+
+  it('recusa chave do JWT que não seja PEM', () => {
+    expect(() => loadConfig({ ...ENV_VALIDO, AUTH_JWT_PRIVATE_KEY: 'segredo' })).toThrow(
+      /^Configuração inválida — AUTH_JWT_PRIVATE_KEY: deve ser uma chave privada Ed25519 em PEM$/,
+    );
   });
 
   it('converte PORT para número', () => {
