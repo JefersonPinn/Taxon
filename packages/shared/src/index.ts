@@ -10,3 +10,6 @@ export * from './range/select-range.js';
 export * from './range/classify.js';
 export * from './range/age-in-months.js';
 export * from './range/parse-result-value.js';
+export * from './formula/parse-formula.js';
+export * from './formula/evaluate-formula.js';
+export * from './formula/check-formula-dependencies.js';
