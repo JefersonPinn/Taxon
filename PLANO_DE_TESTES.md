@@ -97,7 +97,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-IDN-04 | MFA obrigatório por permissão | Usuário com `report.sign` sem MFA configurado fica bloqueado nessas ações com `MFA_REQUIRED` | I |
 | RN-IDN-05 | Step-up expira | Assinar com step-up de mais de 5 min dá `STEP_UP_REQUIRED` | U, I |
 | RN-IDN-06 | Suporte sem acesso padrão | Admin da plataforma sem concessão recebe 403; com concessão válida, acessa e tudo é auditado; concessão expirada recebe 403 | I |
-| RN-IDN-07 | Sessão tem duração máxima | Renovar o refresh não estende o prazo: a sessão expira 12 h após o login | I |
+| RN-IDN-07 | Sessão tem duração máxima | Renovar o refresh ou trocar de tenant não estende o prazo: a sessão expira 12 h após o login | I |
 
 ### 4.2 Permissões (PRM)
 | ID | Regra | Casos de teste | Nível |

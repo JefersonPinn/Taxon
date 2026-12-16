@@ -199,23 +199,98 @@ describe('fluxo de login (PLANEJAMENTO §6.1)', () => {
       );
     });
 
-    it('troca de tenant com o access token atual emite token do novo tenant', async () => {
+    /** Sessão em A (dois vínculos, A e B); devolve o cookie de refresh e o access token. */
+    async function sessaoEmA(): Promise<{ a: string; b: string; cookie: string; access: string }> {
       const u = await usuario();
       const a = await f.tenant();
       const b = await f.tenant();
       await vincular(a, u.id);
       await vincular(b, u.id);
       const { token } = (await login(u.email)).body as { token: string };
-      const emA = (
-        await http().post('/auth/switch-tenant').send({ tenantId: a, selectionToken: token })
-      ).body as { accessToken: string };
+      const emA = await http()
+        .post('/auth/switch-tenant')
+        .send({ tenantId: a, selectionToken: token });
+      return {
+        a,
+        b,
+        cookie: valorDoCookie(cookieDeRefresh(emA) ?? ''),
+        access: (emA.body as { accessToken: string }).accessToken,
+      };
+    }
+
+    const trocar = (tenantId: string, cookie: string) =>
+      http().post('/auth/switch-tenant').set('Cookie', cookie).send({ tenantId });
+
+    it('troca de tenant com a sessão atual emite token do novo tenant e encerra o refresh anterior', async () => {
+      const { b, cookie } = await sessaoEmA();
+
+      const resposta = await trocar(b, cookie);
+
+      expect(resposta.body).toMatchObject({ step: 'DONE', tenantId: b });
+      expect((await acessar((resposta.body as { accessToken: string }).accessToken)).status).toBe(
+        200,
+      );
+      const anterior = await http().post('/auth/refresh').set('Cookie', cookie);
+      expect(anterior.body).toMatchObject({ code: 'REFRESH_REUSED' });
+    });
+
+    it('o refresh emitido na troca renova a sessão no novo tenant', async () => {
+      const { b, cookie } = await sessaoEmA();
+      const novo = valorDoCookie(cookieDeRefresh(await trocar(b, cookie)) ?? '');
+
+      const resposta = await http().post('/auth/refresh').set('Cookie', novo);
+
+      expect(resposta.body).toMatchObject({ step: 'DONE', tenantId: b });
+    });
+
+    it('troca só com o access token, sem a sessão, recebe 401', async () => {
+      const { b, access } = await sessaoEmA();
 
       const resposta = await http()
         .post('/auth/switch-tenant')
-        .set('Authorization', `Bearer ${emA.accessToken}`)
+        .set('Authorization', `Bearer ${access}`)
         .send({ tenantId: b });
 
-      expect(resposta.body).toMatchObject({ step: 'DONE', tenantId: b });
+      expect(resposta.status).toBe(401);
+    });
+
+    it('troca com a sessão para tenant sem vínculo é recusada e a sessão continua valendo', async () => {
+      const { a, cookie } = await sessaoEmA();
+
+      const resposta = await trocar(await f.tenant(), cookie);
+      const depois = await http().post('/auth/refresh').set('Cookie', cookie);
+
+      expect(resposta.status).toBe(403);
+      expect(resposta.body).toMatchObject({ code: 'MEMBERSHIP_UNAVAILABLE' });
+      expect(depois.body).toMatchObject({ step: 'DONE', tenantId: a });
+    });
+
+    it('troca com refresh desconhecido recebe 401', async () => {
+      const resposta = await trocar(uuidv7(), 'taxon_refresh=desconhecido');
+
+      expect(resposta.status).toBe(401);
+    });
+
+    it('[RN-IDN-07] trocar de tenant mantém o prazo do login', async () => {
+      const { a, b, cookie } = await sessaoEmA();
+      await db.owner.query(
+        "UPDATE user_sessions SET expires_at = now() + interval '10 minutes' WHERE tenant_id = $1",
+        [a],
+      );
+      const { rows } = await db.owner.query<{ expires_at: Date }>(
+        'SELECT expires_at FROM user_sessions WHERE tenant_id = $1',
+        [a],
+      );
+
+      await trocar(b, cookie);
+
+      const novo = await db.owner.query<{ expires_at: Date }>(
+        'SELECT expires_at FROM user_sessions WHERE tenant_id = $1',
+        [b],
+      );
+      expect(novo.rows.map((r) => r.expires_at.toISOString())).toEqual(
+        rows.map((r) => r.expires_at.toISOString()),
+      );
     });
 
     it('troca para tenant com vínculo inativo é recusada com MEMBERSHIP_UNAVAILABLE', async () => {

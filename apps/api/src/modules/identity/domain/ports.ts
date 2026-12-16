@@ -41,8 +41,11 @@ export interface SessionStore {
   /**
    * Troca atomicamente o refresh `tokenHash` por `newTokenHash` na mesma família. Refresh
    * já trocado → revoga a família inteira e devolve REUSED (RN-IDN-03).
+   * Com `tenantId`, a nova sessão passa para esse tenant (troca de laboratório); o prazo é herdado.
    */
-  rotate(tokenHash: string, newTokenHash: string): Promise<RotateResult>;
+  rotate(tokenHash: string, newTokenHash: string, tenantId?: string): Promise<RotateResult>;
+  /** Dono da sessão do refresh, mesmo já trocado ou expirado (quem `rotate` vai validar). */
+  ownerOf(tokenHash: string): Promise<string | undefined>;
   /** Revoga a família da sessão (logout ou vínculo que deixou de valer). */
   revokeFamily(tokenHash: string): Promise<void>;
 }

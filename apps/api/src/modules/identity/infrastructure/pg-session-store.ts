@@ -44,7 +44,8 @@ export class PgSessionStore implements SessionStore {
     );
   }
 
-  async rotate(tokenHash: string, newTokenHash: string): Promise<RotateResult> {
+  async rotate(tokenHash: string, newTokenHash: string, tenantId?: string): Promise<RotateResult> {
+    const destino = (atual: Atual) => tenantId ?? atual.tenant_id;
     return await this.db.runWithoutTenant(async (c) => {
       const { rows } = await c.query<Atual>(
         `SELECT user_id, tenant_id, family_id, expires_at, ip, user_agent,
@@ -73,7 +74,7 @@ export class PgSessionStore implements SessionStore {
         [
           this.ids.next(),
           atual.user_id,
-          atual.tenant_id,
+          destino(atual),
           newTokenHash,
           atual.family_id,
           atual.expires_at,
@@ -81,8 +82,18 @@ export class PgSessionStore implements SessionStore {
           atual.user_agent,
         ],
       );
-      return { status: 'OK', userId: atual.user_id, tenantId: atual.tenant_id };
+      return { status: 'OK', userId: atual.user_id, tenantId: destino(atual) };
     });
+  }
+
+  async ownerOf(tokenHash: string): Promise<string | undefined> {
+    const { rows } = await this.db.runWithoutTenant((c) =>
+      c.query<{ user_id: string }>(
+        'SELECT user_id FROM user_sessions WHERE refresh_token_hash = $1',
+        [tokenHash],
+      ),
+    );
+    return rows[0]?.user_id;
   }
 
   async revokeFamily(tokenHash: string): Promise<void> {

@@ -290,7 +290,7 @@ O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS
   1. Login com e-mail, senha e TOTP (quando exigido).
   2. Se houver mais de um vínculo, aparece a tela "Escolha o laboratório". A lista vem da função `auth_user_memberships` (SECURITY DEFINER, só vínculos ativos de tenants ativos do próprio usuário), porque sem tenant no contexto o RLS esconde `memberships`.
   3. O sistema emite um JWT com `sub`, `tenant_id` e `membership_id`.
-  4. A troca de tenant emite um novo token.
+  4. A troca de tenant já autenticado usa o refresh da sessão (cookie): emite um novo token e continua a mesma família de sessões no novo tenant, com o prazo do login; o refresh anterior deixa de valer.
 - O convite de usuário é feito pelo lab: o usuário recebe o link e define a senha, ou só ganha o novo vínculo se já tiver conta.
 - `platform_admins` é separado e sem acesso a dados de tenant, salvo pela concessão de suporte (§3).
 

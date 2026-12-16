@@ -42,7 +42,7 @@ const cliente = (req: Request): ClientInfo => ({ ip: req.ip, userAgent: req.get(
 
 /**
  * Rotas de login: públicas por natureza — cada uma autentica pelo próprio insumo (senha,
- * token de etapa, refresh em cookie ou access token na troca de tenant e no step-up).
+ * token de etapa, refresh em cookie, inclusive na troca de tenant, ou access token no step-up).
  */
 @Controller('auth')
 @Public()
@@ -84,10 +84,10 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<object> {
-    const bearer = BEARER.exec(req.headers.authorization ?? '')?.[1];
+    const refreshToken = readCookie(req.headers.cookie, COOKIE);
     return responder(
       res,
-      await this.switchTenantUseCase.execute({ ...body, bearer }, cliente(req)),
+      await this.switchTenantUseCase.execute({ ...body, refreshToken }, cliente(req)),
     );
   }
 
