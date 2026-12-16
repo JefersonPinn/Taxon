@@ -13,6 +13,7 @@ import {
   type ScopeGrant,
 } from '@taxon/shared';
 import { describe, expect, it } from 'vitest';
+import { RequestContext } from '../context/request-context.js';
 import { RequirePermission, type ResourceResolver } from './permission.decorators.js';
 import { PermissionGuard } from './permission.guard.js';
 import type { AuthenticatedRequest } from './request-auth.js';
@@ -139,7 +140,9 @@ async function guardPermite({ grants, resource }: Caso): Promise<boolean> {
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const contexto = new ExecutionContextHost([request], Rotas, Rotas.prototype.rota);
   try {
-    return await new PermissionGuard(new Reflector(), moduleRef).canActivate(contexto);
+    return await new PermissionGuard(new Reflector(), moduleRef, new RequestContext()).canActivate(
+      contexto,
+    );
   } catch (erro) {
     if (erro instanceof ForbiddenException) {
       return false;

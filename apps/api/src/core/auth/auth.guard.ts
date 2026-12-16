@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+import { RequestContext } from '../context/request-context.js';
 import { AccessTokenService } from './access-token.service.js';
 import { PUBLIC_METADATA } from './permission.decorators.js';
 import type { AuthenticatedRequest } from './request-auth.js';
@@ -20,6 +21,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokenService,
     private readonly sessions: SessionGrantsRepository,
+    private readonly context: RequestContext,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -41,6 +43,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     (request as AuthenticatedRequest).auth = { ...subject, ...sessao };
+    this.context.setActor(subject);
     return true;
   }
 }

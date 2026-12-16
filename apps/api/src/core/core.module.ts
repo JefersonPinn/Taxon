@@ -1,9 +1,20 @@
-import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Module,
+  type MiddlewareConsumer,
+  type NestModule,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import pg from 'pg';
+import { AuditService } from './audit/audit.service.js';
 import { APP_CONFIG, loadConfig, type AppConfig } from './config/config.js';
+import { RequestContextMiddleware } from './context/request-context.middleware.js';
+import { RequestContext } from './context/request-context.js';
 import { RandomTokenGenerator, TOKEN_GENERATOR } from './crypto/token-generator.js';
 import { DB_POOL, TenantDatabase } from './db/tenant-database.js';
+import { UnitOfWork } from './db/unit-of-work.js';
 import { ProblemDetailsFilter } from './errors/problem-details.filter.js';
 import { ID_GENERATOR, UuidV7Generator } from './ids/id-generator.js';
 import { CLOCK, SystemClock } from './time/clock.js';
@@ -22,12 +33,29 @@ import { CLOCK, SystemClock } from './time/clock.js';
       useFactory: (config: AppConfig) => new pg.Pool({ connectionString: config.databaseUrl }),
     },
     TenantDatabase,
+    RequestContext,
+    UnitOfWork,
+    AuditService,
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
-  exports: [APP_CONFIG, CLOCK, ID_GENERATOR, TOKEN_GENERATOR, DB_POOL, TenantDatabase],
+  exports: [
+    APP_CONFIG,
+    CLOCK,
+    ID_GENERATOR,
+    TOKEN_GENERATOR,
+    DB_POOL,
+    TenantDatabase,
+    RequestContext,
+    UnitOfWork,
+    AuditService,
+  ],
 })
-export class CoreModule implements OnApplicationShutdown {
+export class CoreModule implements NestModule, OnApplicationShutdown {
   constructor(@Inject(DB_POOL) private readonly pool: pg.Pool) {}
+
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestContextMiddleware).forRoutes('{*path}');
+  }
 
   async onApplicationShutdown(): Promise<void> {
     await this.pool.end();

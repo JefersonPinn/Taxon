@@ -691,8 +691,8 @@ Regras:
 ## 13. Auditoria ALCOA++
 
 ### 13.1 Implementação
-- `AuditInterceptor` no Nest, junto com `AuditService.record()` chamado **dentro da mesma transação** da mudança. Se a auditoria falha, a operação é revertida.
-- O decorator `@Audited({ entity, action, reasonRequired })` fica nos handlers. O `old_data` é lido com `FOR UPDATE` antes da mudança.
+- O caso de uso marcado com `@Mutation({ entity, action })` chama `AuditService.record()` **dentro da própria transação** (`UnitOfWork`). Se a auditoria falha, a operação é revertida. Vale igual para HTTP, workers e jobs. O `old_data` é lido com `FOR UPDATE` antes da mudança.
+- A atribuição vem de um contexto da requisição (AsyncLocalStorage): aberto no início de cada requisição, com `request_id` gerado no servidor (devolvido em `X-Request-Id`), IP e user agent; completado pelos guards com ator, permissão usada, perfis concedentes e escopo. O caso de uso não informa nem pode falsificar esses campos.
 - **Append-only no banco:**
   - trigger `BEFORE UPDATE OR DELETE` que lança exceção;
   - `REVOKE UPDATE, DELETE, TRUNCATE` para `taxon_app`;
@@ -872,6 +872,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 
 ### Fase 8 — Endurecimento para piloto
 - Rate limiting, headers de segurança, CSP.
+- Registro de eventos de sessão (login, logout, revogação por reuso de refresh); ficam fora de `audit_logs`, que é por tenant, porque o login acontece antes da escolha do laboratório.
 - Backup e restore testados; verificação diária da cadeia de hash.
 - Exportação do tenant e do tutor (LGPD).
 - Observabilidade: métricas de fila, de prazo de entrega e erros.
