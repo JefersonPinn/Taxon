@@ -34,7 +34,12 @@ export class PermissionRequirementsGuard implements CanActivate {
     }
     if (permissao.requiresStepUp) {
       const token = request.get(STEP_UP_HEADER);
-      if (token === undefined || !(await this.stepUps.isValidFor(token, request.auth))) {
+      const { userId, membershipId } = request.auth;
+      if (
+        token === undefined ||
+        membershipId === null ||
+        !(await this.stepUps.isValidFor(token, { userId, membershipId }))
+      ) {
         throw new StepUpRequiredError();
       }
     }

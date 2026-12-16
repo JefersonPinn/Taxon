@@ -56,6 +56,22 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ name: 'Renomeada' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateSupportGrantUseCase: async () => {
+      const tenant = await f.tenant();
+      const admin = await f.user();
+      await db.owner.query("INSERT INTO platform_admins (user_id, level) VALUES ($1, 'SUPPORT')", [
+        admin,
+      ]);
+      const resposta = await request(app.getHttpServer())
+        .post('/support-grants')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['support.grant'])}`)
+        .send({
+          platformAdminUserId: admin,
+          reason: 'Investigar divergência no faturamento',
+          hours: 2,
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
   };
 
   beforeAll(async () => {

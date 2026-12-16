@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type pg from 'pg';
-import { RequestContext } from '../context/request-context.js';
+import { RequestContext, type RequestActor } from '../context/request-context.js';
 import { TenantDatabase } from './tenant-database.js';
 
 export type Transaction = pg.PoolClient;
@@ -16,11 +16,11 @@ export class UnitOfWork {
     private readonly context: RequestContext,
   ) {}
 
-  async run<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  async run<T>(fn: (tx: Transaction, actor: RequestActor) => Promise<T>): Promise<T> {
     const actor = this.context.current()?.actor;
     if (actor === undefined) {
       throw new Error('UnitOfWork fora de uma requisição autenticada');
     }
-    return await this.db.run(actor.tenantId, fn);
+    return await this.db.run(actor.tenantId, (tx) => fn(tx, actor));
   }
 }

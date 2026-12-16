@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { RequestContext } from '../context/request-context.js';
+import {
+  RequestContext,
+  type RequestActor,
+  type RequestAuthorization,
+  type RequestContextStore,
+} from '../context/request-context.js';
 import type { Transaction } from '../db/unit-of-work.js';
 import { ID_GENERATOR, type IdGenerator } from '../ids/id-generator.js';
 import { MUTATION_METADATA, type MutationSpec } from './mutation.decorator.js';
@@ -50,17 +55,66 @@ export class AuditService {
     if (ctx === undefined || actor === undefined || authorization === undefined) {
       throw new Error('auditoria sem ator ou sem decisão de autorização no contexto');
     }
+    await this.inserir(tx, ctx, actor, {
+      entity: spec.entity,
+      action: spec.action,
+      permission: authorization.permission,
+      authorization,
+      details,
+    });
+  }
+
+  /**
+   * Entrada do suporte e cada requisição dele no laboratório (RN-IDN-06), atribuídas à
+   * concessão. Exige ator de suporte no contexto.
+   */
+  async recordSupportEvent(
+    tx: Transaction,
+    action: 'SUPPORT_ENTER' | 'SUPPORT_REQUEST',
+  ): Promise<void> {
+    const ctx = this.context.current();
+    const actor = ctx?.actor;
+    if (ctx === undefined || actor?.supportGrantId === undefined) {
+      throw new Error('evento de suporte sem ator de suporte no contexto');
+    }
+    await this.inserir(tx, ctx, actor, {
+      entity: 'support_access_grant',
+      action,
+      permission: ctx.authorization?.permission ?? null,
+      authorization: ctx.authorization,
+      details: { entityId: actor.supportGrantId },
+    });
+  }
+
+  private async inserir(
+    tx: Transaction,
+    ctx: RequestContextStore,
+    actor: RequestActor,
+    linha: {
+      entity: string;
+      action: string;
+      permission: string | null;
+      authorization: RequestAuthorization | undefined;
+      details: AuditDetails;
+    },
+  ): Promise<void> {
+    const { details } = linha;
+    // Suporte não tem perfil: a atribuição é a concessão (PLANEJAMENTO §6.2).
+    const [perfis, escopo] =
+      actor.supportGrantId === undefined
+        ? [linha.authorization?.grantingProfiles ?? [], linha.authorization?.scopesUsed ?? null]
+        : [[], [{ type: 'SUPPORT_GRANT', supportGrantId: actor.supportGrantId }]];
     await tx.query(INSERIR, [
       actor.tenantId,
       this.ids.next(),
-      spec.entity,
+      linha.entity,
       details.entityId,
-      spec.action,
+      linha.action,
       actor.userId,
       actor.membershipId,
-      authorization.permission,
-      json(authorization.grantingProfiles),
-      json(authorization.scopesUsed),
+      linha.permission,
+      json(perfis),
+      json(escopo),
       json(details.credentialSnapshot),
       details.reason ?? null,
       json(details.oldData),

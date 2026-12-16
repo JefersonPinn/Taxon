@@ -116,6 +116,48 @@ describe('AccessTokenService (PLANEJAMENTO §5.2 e §6.1)', () => {
     await expect(tokens.verify(deEtapa)).rejects.toBeInstanceOf(InvalidAccessTokenError);
   });
 
+  describe('[RN-IDN-06] acesso de suporte', () => {
+    const SUPORTE = {
+      userId: SUJEITO.userId,
+      tenantId: SUJEITO.tenantId,
+      supportGrantId: '0190a000-0000-7000-8000-000000000009',
+    };
+
+    const assinarCom = async (claims: Record<string, string>) => {
+      const { tokens } = montar();
+      const token = await new SignJWT({ tenant_id: SUJEITO.tenantId, ...claims })
+        .setProtectedHeader({ alg: 'EdDSA', kid: tokens.keyId, typ: 'at+jwt' })
+        .setSubject(SUJEITO.userId)
+        .setIssuedAt(INICIO)
+        .setExpirationTime(new Date(INICIO.getTime() + 60_000))
+        .sign(await importPKCS8(CHAVE, 'EdDSA'));
+      return { tokens, token };
+    };
+
+    it('emite token com a concessão no lugar do vínculo e o valida de volta', async () => {
+      const { tokens } = montar();
+
+      const token = await tokens.issue(SUPORTE);
+
+      await expect(tokens.verify(token)).resolves.toEqual(SUPORTE);
+    });
+
+    it('recusa token com vínculo e concessão ao mesmo tempo', async () => {
+      const { tokens, token } = await assinarCom({
+        membership_id: SUJEITO.membershipId,
+        support_grant_id: SUPORTE.supportGrantId,
+      });
+
+      await expect(tokens.verify(token)).rejects.toBeInstanceOf(InvalidAccessTokenError);
+    });
+
+    it('recusa concessão que não é uuid', async () => {
+      const { tokens, token } = await assinarCom({ support_grant_id: 'x' });
+
+      await expect(tokens.verify(token)).rejects.toBeInstanceOf(InvalidAccessTokenError);
+    });
+  });
+
   it('recusa texto que não é JWT', async () => {
     await expect(montar().tokens.verify('nao-e-jwt')).rejects.toBeInstanceOf(
       InvalidAccessTokenError,

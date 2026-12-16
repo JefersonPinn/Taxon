@@ -315,6 +315,12 @@ membership_profiles (membership × profile × escopo)
   - `report.sign` e `report.amend`: credencial profissional ativa e verificada + MFA + reautenticação no ato.
   - `billing.manage`: MFA.
   - **Reautenticação no ato (step-up):** `POST /auth/step-up` com o código TOTP e o access token atual devolve um token de 5 min, amarrado ao usuário e ao vínculo, enviado no cabeçalho `X-Step-Up-Token`. Vale para várias assinaturas dentro da janela. Quais permissões exigem step-up é atributo do catálogo (`requiresStepUp`).
+- **Acesso do suporte da plataforma** (§3):
+  - O Gerente concede (`POST /support-grants`, `support.grant`) a um usuário de `platform_admins`, com motivo (mínimo de 15 caracteres) e validade de 1 a 24 h. A concessão não é revogável antes do fim (tabela append-only).
+  - O suporte entra com `POST /auth/support/enter` (e-mail, senha, código TOTP e laboratório). MFA é obrigatório. Recebe só access token de 15 min, sem refresh; o token leva a concessão no lugar do vínculo, e a vigência é conferida a cada request no relógio do banco.
+  - Permissões: só as leituras do laboratório (`SUPPORT_PERMISSIONS` no catálogo). Sem step-up, então nunca assina nem retifica.
+  - Auditoria: a concessão (`CREATE`), a entrada (`SUPPORT_ENTER`) e cada requisição (`SUPPORT_REQUEST`) viram linhas em `audit_logs`, com ator = usuário do suporte, sem vínculo, e `scope_used` = a concessão.
+  - Sem concessão vigente, ou para quem não é do suporte, a resposta é a mesma (`SUPPORT_GRANT_REQUIRED`), para não revelar quem é admin da plataforma.
 - O catálogo de permissões fica em `packages/shared`, e o front usa as mesmas constantes para mostrar ou esconder a UI.
 
 ### 6.3 Catálogo de permissões (MVP)

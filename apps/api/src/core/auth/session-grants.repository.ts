@@ -11,7 +11,7 @@ import {
 } from '@taxon/shared';
 import { z } from 'zod';
 import { TenantDatabase } from '../db/tenant-database.js';
-import type { AccessTokenSubject } from './access-token.service.js';
+import type { MemberAccess } from './access-token.service.js';
 
 const SESSAO_ATIVA = `
   SELECT u.mfa_enabled
@@ -87,7 +87,7 @@ export interface SessionSnapshot {
 export class SessionGrantsRepository {
   constructor(private readonly db: TenantDatabase) {}
 
-  async load(subject: AccessTokenSubject): Promise<SessionSnapshot | null> {
+  async load(subject: MemberAccess): Promise<SessionSnapshot | null> {
     return await this.db.run(subject.tenantId, async (c) => {
       const ativa = await c.query<{ mfa_enabled: boolean }>(SESSAO_ATIVA, [
         subject.membershipId,

@@ -5,7 +5,9 @@ import type { Request } from 'express';
 export interface RequestAuth {
   readonly userId: string;
   readonly tenantId: string;
-  readonly membershipId: string;
+  /** `null` no acesso de suporte, que entra pela concessão e não por vínculo. */
+  readonly membershipId: string | null;
+  readonly supportGrantId?: string;
   readonly grants: readonly ProfileGrant[];
   readonly mfaEnabled: boolean;
 }
