@@ -101,7 +101,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 ### 4.2 Permissões (PRM)
 | ID | Regra | Casos de teste | Nível |
 |---|---|---|---|
-| RN-PRM-01 | Endpoint declara permissão ou `@Public` | Introspecção de rotas Nest: nenhuma rota sem metadado | C |
+| RN-PRM-01 | Endpoint declara exatamente uma: permissão, `@Authenticated` ou `@Public` | Introspecção de rotas Nest: nenhuma rota sem declaração nem com mais de uma | C |
 | RN-PRM-02 | Sem a permissão, 403 | Matriz gerada: para cada rota, token com todas as permissões **exceto** a exigida dá 403 | C |
 | RN-PRM-03 | Escopo por unidade | Perfil com escopo `LAB_UNIT=X` acessa pedido processado em X e recebe 404/403 em Y | U (`can`), I |
 | RN-PRM-04 | Escopo por clínica e filial | Vet com escopo `CLINIC_BRANCH=F1` não vê pedidos de F2; com escopo `CLINIC`, vê ambas | U, I |
@@ -460,10 +460,10 @@ Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada. 
 |---|---|---|
 | **0 — Fundação** | Teste-sentinela de cada pacote (`shared`: função trivial; `api`: `GET /health` dá 200 via Supertest; `web`: renderizar o App); teste do lint que falha com `.only` (fixture); fixtures de violação de camada (dependency-cruiser); sentinela do Postgres de teste (versão ≥ 16 e extensões) | Monorepo, configs, CI |
 | **1 — Schema** | §5 inteiro: guardião de tenancy (RN-TEN-05), cross-tenant FK (RN-TEN-02), RLS (RN-TEN-03), append-only (RN-AUD-01, RN-REP-05), EXCLUDE de faixas (RN-RANGE-01), CHECKs, trava de resultado (RN-RES-03), lote fechado (RN-BIL-04), UNIQUE do faturamento (RN-BIL-03), cadeia de hash (RN-AUD-06), migrations do zero e sincronizadas com o schema (RN-DB-01, 02), catálogo e perfis-modelo (RN-PRM-09, 10), seed demo (RN-SEED-01) | Schema Drizzle + migrations SQL |
-| **2 — Identidade e acesso** | `can()` em unit (RN-PRM-03..06, 08) → guardião de rotas (RN-PRM-01) → matriz 401/403/404 (RN-PRM-02, RN-TEN-04) → login, refresh, MFA, step-up (RN-IDN-*) → auditoria (RN-AUD-02..05) | Auth, guards, TenantContext, AuditService |
+| **2 — Identidade e acesso** | `can()` em unit (RN-PRM-03..06, 08) → guardião de rotas (RN-PRM-01) → matriz 401/403/404 (RN-PRM-02, RN-TEN-04) → credencial para assinar (RN-PRM-07) → login, refresh, MFA, step-up (RN-IDN-*) → auditoria (RN-AUD-02..05) | Auth, guards, TenantContext, AuditService |
 | **3 — Cadastros** | `selectRange`/`classify` unit + prop (RN-RANGE-03..09) → DSL de fórmula (RN-FORM-*) → integração dos CRUDs com isolamento (RN-CAT-*, RN-PAT-*, RN-LGPD-01, 02) | shared/range, shared/formula, módulos de cadastro |
 | **4 — Fluxo operacional** | Tabela da máquina de estados exaustiva (RN-ITEM-01, 02) + model-based (§7) → status derivado (RN-ORD-07) → casos de uso de pedido, amostra e resultado (RN-ORD-*, RN-SMP-*, RN-RES-*) → concorrência (RN-ITEM-06) | StateMachineService, orders, samples, results |
-| **5 — Laudo** | canonical JSON (RN-REP-01) → assinatura e verificação (RN-SIG-02) → liberação integrada (RN-REP-02..05, RN-SIG-01) → retificação (RN-REP-07..09) → crítico e notificável (RN-REP-10, 11) → visual dos cabeçalhos (RN-REP-06) | reports, signature, pdf worker, verification |
+| **5 — Laudo** | canonical JSON (RN-REP-01) → assinatura e verificação (RN-SIG-02) → liberação integrada (RN-REP-02..05, RN-SIG-01) → retificação (RN-REP-07..09) → log de acesso ao laudo (RN-AUD-08) → crítico e notificável (RN-REP-10, 11) → visual dos cabeçalhos (RN-REP-06) | reports, signature, pdf worker, verification |
 | **6 — Notificações e faturamento** | Outbox (RN-NOT-01..03) → destinatários e canais (RN-NOT-04..08) → faturamento unit (RN-BIL-01, 02, 05) → integração e concorrência (RN-BIL-03, 04, 06, 07) | notifications, billing |
 | **7 — Frontend** | Testes de componente (§9) e RN-UI-* → E2E J1 escrito primeiro (falhando) e implementado tela a tela até passar → J2–J8 | Telas |
 | **8 — Endurecimento** | Testes de segurança (§8), RN-LGPD-03..05, verificador diário da cadeia, restore de backup | Hardening |

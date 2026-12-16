@@ -4,6 +4,7 @@ import { MetadataScanner, ModulesContainer, Reflector } from '@nestjs/core';
 import {
   PERMISSION_METADATA,
   PUBLIC_METADATA,
+  AUTHENTICATED_METADATA,
   type PermissionRequirement,
 } from '../../../src/core/auth/permission.decorators.js';
 
@@ -13,12 +14,13 @@ export interface RouteInfo {
   /** Ex.: `/fixture/unidades/:id`. */
   readonly path: string;
   readonly isPublic: boolean;
+  readonly isAuthenticatedOnly: boolean;
   readonly permission: PermissionRequirement | undefined;
 }
 
 export interface RouteViolation {
   readonly route: string;
-  readonly problem: 'SEM_DECLARACAO' | 'PUBLICA_E_COM_PERMISSAO';
+  readonly problem: 'SEM_DECLARACAO' | 'DECLARACAO_CONFLITANTE';
 }
 
 type Classe = abstract new (...args: never[]) => unknown;
@@ -62,13 +64,21 @@ export function listRoutes(app: INestApplication): RouteInfo[] {
         const alvos = [handler, classe];
         const isPublic =
           reflector.getAllAndOverride<boolean | undefined>(PUBLIC_METADATA, alvos) === true;
+        const isAuthenticatedOnly =
+          reflector.getAllAndOverride<boolean | undefined>(AUTHENTICATED_METADATA, alvos) === true;
         const permission = reflector.getAllAndOverride<PermissionRequirement | undefined>(
           PERMISSION_METADATA,
           alvos,
         );
         for (const prefixo of prefixos.length > 0 ? prefixos : ['']) {
           for (const sufixo of sufixos) {
-            rotas.push({ method, path: juntar(prefixo, sufixo), isPublic, permission });
+            rotas.push({
+              method,
+              path: juntar(prefixo, sufixo),
+              isPublic,
+              isAuthenticatedOnly,
+              permission,
+            });
           }
         }
       }
@@ -78,17 +88,20 @@ export function listRoutes(app: INestApplication): RouteInfo[] {
 }
 
 /**
- * Guardião de rotas (RN-PRM-01): toda rota registrada no app declara `@RequirePermission`
- * ou `@Public` — no método ou na classe —, e nunca as duas coisas.
+ * Guardião de rotas (RN-PRM-01): toda rota registrada no app declara exatamente uma entre
+ * `@RequirePermission`, `@Authenticated` e `@Public` — no método ou na classe.
  */
 export function findRouteViolations(app: INestApplication): RouteViolation[] {
   return listRoutes(app).flatMap((r): RouteViolation[] => {
     const route = `${r.method} ${r.path}`;
-    if (r.isPublic && r.permission !== undefined) {
-      return [{ route, problem: 'PUBLICA_E_COM_PERMISSAO' }];
-    }
-    if (!r.isPublic && r.permission === undefined) {
+    const declaracoes = [r.isPublic, r.isAuthenticatedOnly, r.permission !== undefined].filter(
+      Boolean,
+    ).length;
+    if (declaracoes === 0) {
       return [{ route, problem: 'SEM_DECLARACAO' }];
+    }
+    if (declaracoes > 1) {
+      return [{ route, problem: 'DECLARACAO_CONFLITANTE' }];
     }
     return [];
   });

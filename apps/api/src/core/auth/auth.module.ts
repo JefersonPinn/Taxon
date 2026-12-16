@@ -7,6 +7,7 @@ import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
 import { PasswordHasher } from './password-hasher.js';
 import { PermissionRequirementsGuard } from './permission-requirements.guard.js';
+import { ProfessionalCredentialsRepository } from './professional-credentials.repository.js';
 import { PermissionGuard } from './permission.guard.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
 import { StepTokenService } from './step-token.service.js';
@@ -18,7 +19,7 @@ import { Totp } from './totp.js';
 /**
  * Autenticação e autorização globais (PLANEJAMENTO §5.2, "Autorização por request").
  * A ordem dos APP_GUARD é a ordem de execução: autenticação (401), permissão (403) e então
- * os requisitos extras da permissão (MFA_REQUIRED, STEP_UP_REQUIRED); por último, o registro
+ * os requisitos extras da permissão (CREDENTIAL_REQUIRED, MFA_REQUIRED, STEP_UP_REQUIRED); por último, o registro
  * das requisições do suporte da plataforma na auditoria.
  */
 @Module({
@@ -49,6 +50,7 @@ import { Totp } from './totp.js';
     { provide: PasswordHasher, useFactory: () => new PasswordHasher() },
     Totp,
     SessionGrantsRepository,
+    ProfessionalCredentialsRepository,
     SupportSessionRepository,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },

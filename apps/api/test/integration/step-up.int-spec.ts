@@ -53,6 +53,7 @@ describe('[RN-IDN-05] step-up para assinar e retificar laudo', () => {
     const perfil = await f.accessProfile(t, 'LAB');
     await f.grantPermission(t, perfil, 'report.sign');
     await f.assignProfile(t, membershipId, perfil, { scope_type: 'TENANT' });
+    await f.credential(t, id);
     let secret: string | undefined;
     if (mfa) {
       secret = totp.generate('assinante').secret;

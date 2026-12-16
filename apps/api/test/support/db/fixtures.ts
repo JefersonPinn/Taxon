@@ -323,6 +323,25 @@ export class DbFixtures {
     });
   }
 
+  /** Credencial profissional; por padrão VERIFICADA, sem data de validade. */
+  async credential(
+    tenantId: string,
+    userId: string,
+    over: Record<string, unknown> = {},
+  ): Promise<string> {
+    const n = this.next();
+    const verificada = (over.status ?? 'VERIFICADA') === 'VERIFICADA';
+    return this.insert('professional_credentials', {
+      tenant_id: tenantId,
+      user_id: userId,
+      uf: 'SP',
+      number: String(10000 + n),
+      status: 'VERIFICADA',
+      ...(verificada ? { verified_by: await this.user(), verified_at: new Date() } : {}),
+      ...over,
+    });
+  }
+
   async grantPermission(tenantId: string, profileId: string, code: string): Promise<void> {
     await this.db.query(
       'INSERT INTO access_profile_permissions (tenant_id, profile_id, permission_code) VALUES ($1, $2, $3)',

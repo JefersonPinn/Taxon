@@ -4,16 +4,20 @@ import type { UserAccount, UserAccountRepository } from '../domain/ports.js';
 
 interface Linha {
   id: string;
+  email: string;
+  name: string;
   status: string;
   password_hash: string | null;
   mfa_enabled: boolean;
   mfa_secret_enc: Buffer | null;
 }
 
-const COLUNAS = 'id, status, password_hash, mfa_enabled, mfa_secret_enc';
+const COLUNAS = 'id, email, name, status, password_hash, mfa_enabled, mfa_secret_enc';
 
 const paraConta = (l: Linha): UserAccount => ({
   id: l.id,
+  email: l.email,
+  name: l.name,
   active: l.status === 'ATIVO',
   passwordHash: l.password_hash,
   mfaEnabled: l.mfa_enabled,

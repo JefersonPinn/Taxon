@@ -3,6 +3,7 @@ import { AuthModule } from '../../core/auth/auth.module.js';
 import { CreateSupportGrantUseCase } from './application/create-support-grant.use-case.js';
 import { CredentialVerifier } from './application/credential-verifier.js';
 import { EnterSupportUseCase } from './application/enter-support.use-case.js';
+import { GetMeUseCase } from './application/get-me.use-case.js';
 import { LoginUseCase } from './application/login.use-case.js';
 import { LogoutUseCase } from './application/logout.use-case.js';
 import { MfaChecker } from './application/mfa-checker.js';
@@ -18,12 +19,13 @@ import { PgSupportGrants } from './infrastructure/pg-support-grants.js';
 import { PgUserAccounts } from './infrastructure/pg-user-accounts.js';
 import { PgUserMemberships } from './infrastructure/pg-user-memberships.js';
 import { AuthController } from './interface/auth.controller.js';
+import { MeController } from './interface/me.controller.js';
 import { SupportGrantsController } from './interface/support-grants.controller.js';
 
 /** Identidade: login, MFA, sessões, troca de tenant e acesso de suporte (PLANEJAMENTO §6). */
 @Module({
   imports: [AuthModule],
-  controllers: [AuthController, SupportGrantsController],
+  controllers: [AuthController, MeController, SupportGrantsController],
   providers: [
     { provide: USER_ACCOUNTS, useClass: PgUserAccounts },
     { provide: USER_MEMBERSHIPS, useClass: PgUserMemberships },
@@ -39,6 +41,7 @@ import { SupportGrantsController } from './interface/support-grants.controller.j
     LogoutUseCase,
     StepUpUseCase,
     EnterSupportUseCase,
+    GetMeUseCase,
     CreateSupportGrantUseCase,
   ],
 })
