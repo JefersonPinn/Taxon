@@ -406,7 +406,7 @@ Convenções:
 | `user_sessions` | id, user_id, refresh_token_hash, family_id, expires_at, revoked_at, ip, user_agent |
 | `platform_admins` | user_id, level |
 | `tenants` | id, legal_name, trade_name, cnpj, status, timezone, settings jsonb, data_key_enc (chave por tenant, cifrada por KMS) |
-| `permissions` | code PK, audience, description, requires_mfa, requires_credential |
+| `permissions` | code PK, audience, description, requires_mfa, requires_credential, requires_step_up |
 | `support_access_grants` (AO) | id, tenant_id, granted_by, platform_admin_user_id, reason, starts_at, expires_at |
 
 ### 7.2 Organização e acesso

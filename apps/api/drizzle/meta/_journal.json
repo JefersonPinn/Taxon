@@ -36,6 +36,13 @@
       "when": 1797364711244,
       "tag": "0004_vinculos_do_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797430969012,
+      "tag": "0005_step_up_no_catalogo",
+      "breakpoints": true
     }
   ]
 }
