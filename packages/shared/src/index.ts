@@ -13,6 +13,7 @@ export * from './range/parse-result-value.js';
 export * from './catalog/analyte-code.js';
 export * from './catalog/analyte.js';
 export * from './catalog/exam.js';
+export * from './catalog/reference-range.js';
 export * from './catalog/sample-type.js';
 export * from './catalog/species.js';
 export * from './pagination.js';

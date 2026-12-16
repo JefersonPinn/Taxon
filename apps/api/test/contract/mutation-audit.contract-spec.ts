@@ -129,6 +129,20 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ isActive: false });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateReferenceRangeUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/reference-ranges')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['reference_range.manage'])}`)
+        .send({
+          analyteId: await f.analyte(tenant),
+          speciesId: await f.species(tenant),
+          sex: 'ANY',
+          optimalMin: '5.5',
+          optimalMax: '8.5',
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSampleTypeUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())

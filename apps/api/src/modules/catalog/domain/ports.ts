@@ -4,7 +4,10 @@ import type {
   ExamAnalyteInput,
   ExamView,
   Page,
+  ListReferenceRangesQuery,
   PageQuery,
+  ReferenceRangeView,
+  ResultType,
   SampleTypeView,
   SpeciesView,
 } from '@taxon/shared';
@@ -74,6 +77,33 @@ export interface ExamRepository {
   /** Analitos do tenant entre os ids dados, na ordem dos ids; os inexistentes ficam de fora. */
   analytesByIds(tx: Transaction, ids: readonly string[]): Promise<readonly ExamAnalyteRef[]>;
   sampleTypeExists(tx: Transaction, id: string): Promise<boolean>;
+}
+
+export const REFERENCE_RANGE_REPOSITORY = Symbol('REFERENCE_RANGE_REPOSITORY');
+
+export type ReferenceRangeData = Omit<ReferenceRangeView, 'id' | 'validFrom' | 'validTo'>;
+
+/**
+ * Faixas de referência (PLANEJAMENTO §5 e §9): nunca editadas. Uma faixa nova encerra as que
+ * substitui; as vigências usam o relógio do banco.
+ */
+export interface ReferenceRangeRepository {
+  /** Tipo de resultado do analito do tenant; `undefined` se não existir. */
+  analyteResultType(tx: Transaction, analyteId: string): Promise<ResultType | undefined>;
+  speciesExists(tx: Transaction, speciesId: string): Promise<boolean>;
+  /**
+   * Encerra, no instante da transação, as faixas abertas do mesmo analito, espécie e sexo cuja
+   * idade se sobrepõe à da nova. Devolve os ids encerrados.
+   */
+  closeOverlapping(tx: Transaction, data: ReferenceRangeData): Promise<readonly string[]>;
+  /** Lança `RangeOverlapError` se a EXCLUDE recusar (cadastro concorrente). */
+  create(
+    tx: Transaction,
+    tenantId: string,
+    createdBy: string,
+    data: ReferenceRangeData,
+  ): Promise<ReferenceRangeView>;
+  list(tx: Transaction, query: ListReferenceRangesQuery): Promise<Page<ReferenceRangeView>>;
 }
 
 export const SAMPLE_TYPE_REPOSITORY = Symbol('SAMPLE_TYPE_REPOSITORY');

@@ -71,6 +71,42 @@ export class ExamSampleTypeUnknownError extends DomainError {
   }
 }
 
+/** Analito informado na faixa não existe no tenant (ou é de outro tenant). */
+export class RangeAnalyteUnknownError extends DomainError {
+  constructor() {
+    super('RANGE_ANALYTE_UNKNOWN', 'INVALID', 'O analito da faixa não existe no laboratório.');
+  }
+}
+
+/** Espécie informada na faixa não existe no tenant (ou é de outro tenant). */
+export class RangeSpeciesUnknownError extends DomainError {
+  constructor() {
+    super('RANGE_SPECIES_UNKNOWN', 'INVALID', 'A espécie da faixa não existe no laboratório.');
+  }
+}
+
+/** Qualitativo e texto não usam faixa: a classificação vem da opção ou não se aplica (§9). */
+export class RangeAnalyteNotNumericError extends DomainError {
+  constructor() {
+    super(
+      'RANGE_ANALYTE_NOT_NUMERIC',
+      'INVALID',
+      'Faixa de referência só se aplica a analito numérico ou calculado.',
+    );
+  }
+}
+
+/** Duas faixas concorrentes para a mesma chave: a EXCLUDE do banco recusou a segunda. */
+export class RangeOverlapError extends DomainError {
+  constructor() {
+    super(
+      'RANGE_OVERLAP',
+      'CONFLICT',
+      'Outra faixa foi cadastrada ao mesmo tempo para este analito; tente de novo.',
+    );
+  }
+}
+
 export class FormulaSyntaxError extends DomainError {
   constructor(position: number) {
     super(
