@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { DomainError } from '../../../core/errors/domain-error.js';
-import { SampleTypeNotFoundError, SpeciesNameTakenError, SpeciesNotFoundError } from './errors.js';
+import {
+  AnalyteCodeTakenError,
+  AnalyteFieldNotApplicableError,
+  AnalyteNotFoundError,
+  FormulaCycleError,
+  FormulaSyntaxError,
+  FormulaUnknownRefError,
+  SampleTypeNotFoundError,
+  SpeciesNameTakenError,
+  SpeciesNotFoundError,
+} from './errors.js';
 
 // code e kind são contrato da API (problem+json e status HTTP); a mensagem é o texto ao usuário.
 const casos: readonly (readonly [string, DomainError, string, string])[] = [
@@ -16,6 +26,37 @@ const casos: readonly (readonly [string, DomainError, string, string])[] = [
     new SampleTypeNotFoundError(),
     'NOT_FOUND',
     'Tipo de amostra não encontrado.',
+  ],
+  [
+    'ANALYTE_CODE_TAKEN',
+    new AnalyteCodeTakenError(),
+    'CONFLICT',
+    'Já existe um analito com esse código.',
+  ],
+  ['ANALYTE_NOT_FOUND', new AnalyteNotFoundError(), 'NOT_FOUND', 'Analito não encontrado.'],
+  [
+    'ANALYTE_FIELD_NOT_APPLICABLE',
+    new AnalyteFieldNotApplicableError(),
+    'INVALID',
+    'Esse campo não se aplica ao tipo de resultado do analito.',
+  ],
+  [
+    'FORMULA_UNKNOWN_REF',
+    new FormulaUnknownRefError('VCM', 'HT'),
+    'INVALID',
+    'A fórmula de VCM usa HT, que não está no exame.',
+  ],
+  [
+    'FORMULA_CYCLE',
+    new FormulaCycleError(['A', 'B', 'A']),
+    'INVALID',
+    'As fórmulas formam um ciclo: A → B → A.',
+  ],
+  [
+    'FORMULA_SYNTAX',
+    new FormulaSyntaxError(3),
+    'INVALID',
+    'A fórmula tem um erro de sintaxe na posição 3.',
   ],
 ];
 

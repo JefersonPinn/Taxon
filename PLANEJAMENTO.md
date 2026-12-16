@@ -774,6 +774,8 @@ REST com prefixo `/api/v1`. Regras gerais:
 - Idempotency-Key em POSTs críticos (release, amend, billing close).
 - Leitura do catálogo técnico (espécies, tipos de amostra, analitos, exames, faixas) é aberta a qualquer membro do tenant, do laboratório ou da clínica (`@Authenticated`): não tem dado pessoal e todos precisam dela para pedir e digitar. Escrita exige `catalog.manage` ou `reference_range.manage`. Preços ficam fora (tabelas de preço têm permissões próprias).
 - Cadastros não têm `DELETE`: registros referenciados pelo histórico são desativados (`is_active = false`). Faixas de referência só têm `POST`, que encerra a vigência anterior e cria a nova (§5).
+- Código e tipo de resultado do analito são imutáveis depois do cadastro: trocar o código quebraria fórmulas e trocar o tipo invalidaria resultados e faixas. Para mudar, cadastra-se um analito novo e desativa-se o antigo. Unidade e casas decimais só existem para numérico e calculado, fórmula só para calculado e opções só para qualitativo.
+- A fórmula é validada em dois momentos. No cadastro e na alteração do analito, só ela mesma: sintaxe e auto-referência. Referências a analitos fora do exame e ciclos são checados por exame: ao montar o exame e ao alterar a fórmula de um analito, que é revalidada em todos os exames que o usam (RN-FORM-03). Resultados já gravados não mudam, porque usam o snapshot.
 
 ```
 POST   /auth/login | /auth/mfa/verify | /auth/refresh | /auth/logout | /auth/switch-tenant | /auth/step-up
