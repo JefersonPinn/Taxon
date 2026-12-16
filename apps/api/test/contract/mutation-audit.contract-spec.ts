@@ -72,6 +72,23 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateSpeciesUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/species')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ commonName: 'Grilo' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateSpeciesUseCase: async () => {
+      const tenant = await f.tenant();
+      const especie = await f.species(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/species/${especie}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
   };
 
   beforeAll(async () => {

@@ -11,6 +11,8 @@ export * from './range/classify.js';
 export * from './range/age-in-months.js';
 export * from './range/parse-result-value.js';
 export * from './catalog/analyte-code.js';
+export * from './catalog/species.js';
+export * from './pagination.js';
 export * from './formula/parse-formula.js';
 export * from './formula/evaluate-formula.js';
 export * from './formula/check-formula-dependencies.js';

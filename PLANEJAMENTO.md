@@ -772,6 +772,8 @@ REST com prefixo `/api/v1`. Regras gerais:
 - Paginação por cursor.
 - Erros em `application/problem+json`.
 - Idempotency-Key em POSTs críticos (release, amend, billing close).
+- Leitura do catálogo técnico (espécies, tipos de amostra, analitos, exames, faixas) é aberta a qualquer membro do tenant, do laboratório ou da clínica (`@Authenticated`): não tem dado pessoal e todos precisam dela para pedir e digitar. Escrita exige `catalog.manage` ou `reference_range.manage`. Preços ficam fora (tabelas de preço têm permissões próprias).
+- Cadastros não têm `DELETE`: registros referenciados pelo histórico são desativados (`is_active = false`). Faixas de referência só têm `POST`, que encerra a vigência anterior e cria a nova (§5).
 
 ```
 POST   /auth/login | /auth/mfa/verify | /auth/refresh | /auth/logout | /auth/switch-tenant | /auth/step-up

@@ -147,7 +147,7 @@ Como as regras de domínio do `PLANEJAMENTO.md` se traduzem em código. A regra 
 - Os repositórios recebem o `TenantContext`. Não existe método "buscar por id" sem tenant.
 
 ### 6.2 Permissões (PLANEJAMENTO §6)
-- Todo endpoint declara **exatamente uma** destas: `@RequirePermission(code, resourceResolver?)`, `@Authenticated()` (só sessão válida, para dados do próprio usuário como `/me`) ou `@Public()`. Um teste de introspecção de rotas falha para endpoint sem declaração ou com mais de uma.
+- Todo endpoint declara **exatamente uma** destas: `@RequirePermission(code, resourceResolver?)`, `@Authenticated()` (só sessão válida, para dados do próprio usuário como `/me` e leitura do catálogo técnico — PLANEJAMENTO §15) ou `@Public()`. Um teste de introspecção de rotas falha para endpoint sem declaração ou com mais de uma.
 - Use apenas códigos do catálogo em `packages/shared`. Nunca use string solta.
 - **Não existe "papel ativo".** A autorização é sempre por permissão e escopo.
 - Requisitos extras de permissão (credencial, MFA, step-up — PLANEJAMENTO §6.2) são verificados num guard dedicado, nunca dentro do caso de uso ou do controller.
