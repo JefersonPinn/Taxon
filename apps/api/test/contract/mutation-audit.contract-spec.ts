@@ -1,0 +1,151 @@
+import type { Server } from 'node:http';
+import type { INestApplication } from '@nestjs/common';
+import { DiscoveryModule, DiscoveryService, Reflector } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { MUTATION_METADATA, type MutationSpec } from '../../src/core/audit/mutation.decorator.js';
+import { AccessTokenService } from '../../src/core/auth/access-token.service.js';
+import { APP_CONFIG } from '../../src/core/config/config.js';
+import { syncPermissions } from '../../src/core/db/seed/sync-permissions.js';
+import { MutationFixtureModule } from '../fixtures/mutations/mutation-fixture.module.js';
+import { testAppConfig } from '../support/app/test-config.js';
+import { DbFixtures } from '../support/db/fixtures.js';
+import { createTestDatabase, type TestDatabase } from '../support/db/test-database.js';
+
+interface Mutacao {
+  readonly nome: string;
+  readonly spec: MutationSpec;
+}
+
+/** Executa a mutação uma vez, pela rota real, e devolve o request id da resposta. */
+type Cenario = () => Promise<{ tenant: string; requestId: string }>;
+
+describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de auditoria', () => {
+  let db: TestDatabase;
+  let f: DbFixtures;
+  let app: INestApplication<Server>;
+  let mutacoes: Mutacao[];
+
+  /** Vínculo LAB com perfil TENANT contendo as permissões dadas. */
+  async function tokenCom(tenant: string, permissoes: readonly string[]): Promise<string> {
+    const membershipId = await f.membership(tenant);
+    const { rows } = await db.owner.query<{ user_id: string }>(
+      'SELECT user_id FROM memberships WHERE id = $1',
+      [membershipId],
+    );
+    const perfil = await f.accessProfile(tenant, 'LAB');
+    for (const code of permissoes) {
+      await f.grantPermission(tenant, perfil, code);
+    }
+    await f.assignProfile(tenant, membershipId, perfil, { scope_type: 'TENANT' });
+    return await app
+      .get(AccessTokenService)
+      .issue({ userId: rows[0]?.user_id ?? '', tenantId: tenant, membershipId });
+  }
+
+  /** Caso de uso @Mutation novo sem cenário aqui reprova o primeiro teste. */
+  const CENARIOS: Record<string, Cenario> = {
+    RenomearUnidadeUseCase: async () => {
+      const tenant = await f.tenant();
+      const unidade = await f.labUnit(tenant);
+      const resposta = await request(app.getHttpServer())
+        .post(`/fx-mutacao/unidades/${unidade}/nome`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['lab_unit.manage'])}`)
+        .send({ name: 'Renomeada' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateSupportGrantUseCase: async () => {
+      const tenant = await f.tenant();
+      const admin = await f.user();
+      await db.owner.query("INSERT INTO platform_admins (user_id, level) VALUES ($1, 'SUPPORT')", [
+        admin,
+      ]);
+      const resposta = await request(app.getHttpServer())
+        .post('/support-grants')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['support.grant'])}`)
+        .send({
+          platformAdminUserId: admin,
+          reason: 'Investigar divergência no faturamento',
+          hours: 2,
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+  };
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+    await syncPermissions(db.owner);
+    f = new DbFixtures(db.owner);
+    const ref = await Test.createTestingModule({
+      imports: [AppModule, MutationFixtureModule, DiscoveryModule],
+    })
+      .overrideProvider(APP_CONFIG)
+      .useValue(testAppConfig(db.name))
+      .compile();
+    app = ref.createNestApplication<INestApplication<Server>>();
+    await app.init();
+
+    const reflector = app.get(Reflector);
+    mutacoes = app
+      .get(DiscoveryService)
+      .getProviders()
+      .flatMap((w) => {
+        const tipo = w.metatype;
+        if (typeof tipo !== 'function') {
+          return [];
+        }
+        const spec = reflector.get<MutationSpec | undefined>(MUTATION_METADATA, tipo);
+        return spec === undefined ? [] : [{ nome: tipo.name, spec }];
+      });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await db.drop();
+  });
+
+  it('todo caso de uso @Mutation tem cenário de execução neste teste', () => {
+    const semCenario = mutacoes.map((m) => m.nome).filter((nome) => !(nome in CENARIOS));
+
+    expect(mutacoes.length).toBeGreaterThan(0);
+    expect(semCenario).toEqual([]);
+  });
+
+  it('cada execução grava uma linha com entidade, ação e atribuição preenchidas', async () => {
+    const resultados = await Promise.all(
+      mutacoes.map(async (m) => {
+        const cenario = CENARIOS[m.nome];
+        if (cenario === undefined) {
+          return { mutacao: m.nome, problema: 'sem cenário' };
+        }
+        const { tenant, requestId } = await cenario();
+        const { rows } = await db.owner.query<Record<string, unknown>>(
+          'SELECT * FROM audit_logs WHERE tenant_id = $1 AND request_id = $2',
+          [tenant, requestId],
+        );
+        const linha = rows[0];
+        const faltando = [
+          'entity_id',
+          'actor_user_id',
+          'actor_membership_id',
+          'permission_used',
+          'scope_used',
+          'request_id',
+          'ip',
+        ].filter((c) => linha?.[c] === null || linha?.[c] === undefined);
+        const problemas = [
+          rows.length === 1 ? null : `${String(rows.length)} linhas`,
+          linha?.entity_name === m.spec.entity ? null : 'entidade',
+          linha?.action === m.spec.action ? null : 'ação',
+          (linha?.granting_profiles as unknown[] | undefined)?.length ? null : 'perfis',
+          faltando.length === 0 ? null : `sem ${faltando.join(', ')}`,
+        ].filter((p) => p !== null);
+        return { mutacao: m.nome, problema: problemas.join('; ') };
+      }),
+    );
+
+    expect(resultados.filter((r) => r.problema !== '')).toEqual([]);
+  });
+});

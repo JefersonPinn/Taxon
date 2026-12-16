@@ -164,6 +164,17 @@ describe('[RN-IDN-05] step-up para assinar e retificar laudo', () => {
     expect((await stepUp('a.b.c', '123456')).status).toBe(401);
   });
 
+  it('token do suporte da plataforma não faz step-up (suporte só lê)', async () => {
+    const a = await assinante();
+    const suporte = await tokens.issue({
+      userId: a.id,
+      tenantId: await f.tenant(),
+      supportGrantId: uuidv7(),
+    });
+
+    expect((await stepUp(suporte, codigo(a.secret))).status).toBe(401);
+  });
+
   it('corpo inválido recebe 400', async () => {
     const a = await assinante();
 

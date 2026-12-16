@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { authorize, type ResourceScope } from '@taxon/shared';
+import { RequestContext } from '../context/request-context.js';
 import {
   PERMISSION_METADATA,
   PUBLIC_METADATA,
@@ -26,6 +27,7 @@ export class PermissionGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly moduleRef: ModuleRef,
+    private readonly context: RequestContext,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -49,9 +51,15 @@ export class PermissionGuard implements CanActivate {
       exigida.resolver === undefined
         ? NIVEL_TENANT
         : await this.moduleRef.get(exigida.resolver, { strict: false }).resolve(request);
-    if (!authorize(grants, exigida.code, recurso).allowed) {
+    const decisao = authorize(grants, exigida.code, recurso);
+    if (!decisao.allowed) {
       throw new ForbiddenException();
     }
+    this.context.setAuthorization({
+      permission: exigida.code,
+      grantingProfiles: decisao.grantingProfiles,
+      scopesUsed: decisao.scopesUsed,
+    });
     return true;
   }
 }

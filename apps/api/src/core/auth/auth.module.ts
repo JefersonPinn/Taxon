@@ -11,12 +11,15 @@ import { PermissionGuard } from './permission.guard.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
 import { StepTokenService } from './step-token.service.js';
 import { StepUpTokenService } from './step-up-token.service.js';
+import { SupportAuditGuard } from './support-audit.guard.js';
+import { SupportSessionRepository } from './support-session.repository.js';
 import { Totp } from './totp.js';
 
 /**
  * Autenticação e autorização globais (PLANEJAMENTO §5.2, "Autorização por request").
  * A ordem dos APP_GUARD é a ordem de execução: autenticação (401), permissão (403) e então
- * os requisitos extras da permissão (MFA_REQUIRED).
+ * os requisitos extras da permissão (MFA_REQUIRED, STEP_UP_REQUIRED); por último, o registro
+ * das requisições do suporte da plataforma na auditoria.
  */
 @Module({
   providers: [
@@ -46,9 +49,11 @@ import { Totp } from './totp.js';
     { provide: PasswordHasher, useFactory: () => new PasswordHasher() },
     Totp,
     SessionGrantsRepository,
+    SupportSessionRepository,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: PermissionRequirementsGuard },
+    { provide: APP_GUARD, useClass: SupportAuditGuard },
   ],
   exports: [
     AccessTokenService,

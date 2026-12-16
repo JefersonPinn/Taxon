@@ -26,6 +26,13 @@ export class SessionRequiredError extends DomainError {
   }
 }
 
+/** Concessão de suporte só pode ir para um admin da plataforma (RN-IDN-06). */
+export class NotAPlatformAdminError extends DomainError {
+  constructor() {
+    super('NOT_A_PLATFORM_ADMIN', 'INVALID', 'O usuário indicado não é do suporte da plataforma.');
+  }
+}
+
 export class NoActiveMembershipError extends DomainError {
   constructor() {
     super('NO_ACTIVE_MEMBERSHIP', 'FORBIDDEN', 'Usuário sem vínculo ativo com laboratório.');

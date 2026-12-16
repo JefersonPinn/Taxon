@@ -1,5 +1,11 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { PERMISSIONS, PERMISSION_CODES, findPermission, type PermissionCode } from './catalog.js';
+import {
+  PERMISSIONS,
+  PERMISSION_CODES,
+  SUPPORT_PERMISSIONS,
+  findPermission,
+  type PermissionCode,
+} from './catalog.js';
 
 const LAB = [
   'tenant.settings.manage',
@@ -86,6 +92,16 @@ describe('catálogo de permissões (PLANEJAMENTO §6.3)', () => {
   it('[RN-IDN-05] exige reautenticação recente (step-up) só para assinar e retificar laudo', () => {
     const comStepUp = PERMISSIONS.filter((p) => p.requiresStepUp).map((p) => p.code);
     expect(comStepUp.sort()).toEqual(['report.amend', 'report.sign']);
+  });
+
+  it('[RN-IDN-06] suporte da plataforma recebe só as leituras do laboratório', () => {
+    expect([...SUPPORT_PERMISSIONS].sort()).toEqual([
+      'audit.read',
+      'billing.read',
+      'order.read',
+      'patient.read',
+      'report.read',
+    ]);
   });
 
   it('não exige credencial em nenhuma outra permissão', () => {

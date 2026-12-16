@@ -3,15 +3,18 @@ import {
   loginRequestSchema,
   mfaVerifyRequestSchema,
   stepUpRequestSchema,
+  supportEnterRequestSchema,
   switchTenantRequestSchema,
   type LoginRequest,
   type MfaVerifyRequest,
   type StepUpRequest,
+  type SupportEnterRequest,
   type SwitchTenantRequest,
 } from '@taxon/shared';
 import type { Request, Response } from 'express';
 import { Public } from '../../../core/auth/permission.decorators.js';
 import { ZodBodyPipe } from '../../../core/validation/zod-body.pipe.js';
+import { EnterSupportUseCase } from '../application/enter-support.use-case.js';
 import { LoginUseCase } from '../application/login.use-case.js';
 import { LogoutUseCase } from '../application/logout.use-case.js';
 import { RefreshSessionUseCase } from '../application/refresh-session.use-case.js';
@@ -51,6 +54,7 @@ export class AuthController {
     private readonly refreshUseCase: RefreshSessionUseCase,
     private readonly logoutUseCase: LogoutUseCase,
     private readonly stepUpUseCase: StepUpUseCase,
+    private readonly enterSupportUseCase: EnterSupportUseCase,
   ) {}
 
   @Post('login')
@@ -95,6 +99,14 @@ export class AuthController {
   ): Promise<{ stepUpToken: string }> {
     const bearer = BEARER.exec(req.headers.authorization ?? '')?.[1];
     return await this.stepUpUseCase.execute({ ...body, bearer });
+  }
+
+  @Post('support/enter')
+  @HttpCode(200)
+  async enterSupport(
+    @Body(new ZodBodyPipe(supportEnterRequestSchema)) body: SupportEnterRequest,
+  ): Promise<{ accessToken: string; tenantId: string }> {
+    return await this.enterSupportUseCase.execute(body);
   }
 
   @Post('refresh')

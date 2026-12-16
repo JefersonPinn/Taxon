@@ -95,6 +95,11 @@ export type PermissionCode = Permission['code'];
 
 export const PERMISSION_CODES: readonly PermissionCode[] = PERMISSIONS.map((p) => p.code);
 
+/** O que o suporte da plataforma pode fazer com uma concessão válida (PLANEJAMENTO §6.2). */
+export const SUPPORT_PERMISSIONS: readonly PermissionCode[] = PERMISSIONS.filter(
+  (p) => p.audience === 'LAB' && p.code.endsWith('.read'),
+).map((p) => p.code);
+
 export function findPermission(code: PermissionCode): Permission {
   const permission = PERMISSIONS.find((p) => p.code === code);
   if (!permission) {

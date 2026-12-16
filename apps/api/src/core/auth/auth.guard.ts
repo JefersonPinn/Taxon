@@ -6,10 +6,12 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { AccessTokenService } from './access-token.service.js';
+import { RequestContext } from '../context/request-context.js';
+import { AccessTokenService, isSupportAccess } from './access-token.service.js';
 import { PUBLIC_METADATA } from './permission.decorators.js';
-import type { AuthenticatedRequest } from './request-auth.js';
+import type { AuthenticatedRequest, RequestAuth } from './request-auth.js';
 import { SessionGrantsRepository } from './session-grants.repository.js';
+import { SupportSessionRepository } from './support-session.repository.js';
 
 const BEARER = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/;
 
@@ -20,6 +22,8 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly tokens: AccessTokenService,
     private readonly sessions: SessionGrantsRepository,
+    private readonly supportSessions: SupportSessionRepository,
+    private readonly context: RequestContext,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -36,11 +40,32 @@ export class AuthGuard implements CanActivate {
     const subject = await this.tokens.verify(token).catch(() => {
       throw new UnauthorizedException();
     });
-    const sessao = await this.sessions.load(subject);
-    if (sessao === null) {
+    const auth = await this.autenticar(subject);
+    if (auth === null) {
       throw new UnauthorizedException();
     }
-    (request as AuthenticatedRequest).auth = { ...subject, ...sessao };
+    (request as AuthenticatedRequest).auth = auth;
+    this.context.setActor(auth);
     return true;
+  }
+
+  private async autenticar(
+    subject: Awaited<ReturnType<AccessTokenService['verify']>>,
+  ): Promise<RequestAuth | null> {
+    const { userId, tenantId } = subject;
+    if (isSupportAccess(subject)) {
+      const sessao = await this.supportSessions.load(subject);
+      return (
+        sessao && {
+          userId,
+          tenantId,
+          membershipId: null,
+          ...sessao,
+          supportGrantId: subject.supportGrantId,
+        }
+      );
+    }
+    const sessao = await this.sessions.load(subject);
+    return sessao && { userId, tenantId, membershipId: subject.membershipId, ...sessao };
   }
 }

@@ -7,6 +7,16 @@ export class MfaRequiredError extends DomainError {
   }
 }
 
+/**
+ * Suporte sem concessão vigente neste laboratório — ou usuário que nem é suporte: mesma
+ * resposta, para não revelar quem é admin da plataforma (RN-IDN-06).
+ */
+export class SupportGrantRequiredError extends DomainError {
+  constructor() {
+    super('SUPPORT_GRANT_REQUIRED', 'FORBIDDEN', 'Sem concessão de suporte vigente.');
+  }
+}
+
 /** Falta reautenticação recente, ou ela passou de 5 minutos (RN-IDN-05). */
 export class StepUpRequiredError extends DomainError {
   constructor() {
