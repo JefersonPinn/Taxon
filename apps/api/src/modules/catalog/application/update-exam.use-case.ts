@@ -31,7 +31,7 @@ export class UpdateExamUseCase {
         await this.exams.replaceAnalytes(tx, actor.tenantId, id, changes.analytes);
       }
       await this.exams.update(tx, id, {
-        code: atual.code,
+        code: changes.code ?? atual.code,
         name: changes.name ?? atual.name,
         sampleTypeId: changes.sampleTypeId ?? atual.sampleTypeId,
         turnaroundHours: changes.turnaroundHours ?? atual.turnaroundHours,

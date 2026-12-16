@@ -56,13 +56,16 @@ describe('createExamRequestSchema', () => {
 });
 
 describe('updateExamRequestSchema', () => {
-  it('aceita alteração parcial', () => {
-    expect(updateExamRequestSchema.parse({ urgentFactor: '2' })).toEqual({ urgentFactor: '2' });
+  it('aceita alteração parcial, com código normalizado', () => {
+    expect(updateExamRequestSchema.parse({ code: ' hemo ', urgentFactor: '2' })).toEqual({
+      code: 'HEMO',
+      urgentFactor: '2',
+    });
   });
 
   it.each([
     ['corpo vazio', {}],
-    ['código', { code: 'HEMO' }],
+    ['código vazio', { code: ' ' }],
     ['analitos vazios', { analytes: [] }],
   ])('recusa %s', (_caso, corpo) => {
     expect(updateExamRequestSchema.safeParse(corpo).success).toBe(false);

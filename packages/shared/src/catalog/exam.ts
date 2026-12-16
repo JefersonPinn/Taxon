@@ -22,9 +22,11 @@ const analytes = z
   .max(200)
   .refine((itens) => new Set(itens.map((i) => i.analyteId)).size === itens.length);
 
+const code = z.string().trim().toUpperCase().min(1).max(30);
+
 /** Corpo de `POST /exams` (PLANEJAMENTO §7.3 e §15). */
 export const createExamRequestSchema = z.strictObject({
-  code: z.string().trim().toUpperCase().min(1).max(30),
+  code,
   name,
   sampleTypeId: z.uuid(),
   turnaroundHours,
@@ -34,9 +36,10 @@ export const createExamRequestSchema = z.strictObject({
 });
 export type CreateExamRequest = z.infer<typeof createExamRequestSchema>;
 
-/** Corpo de `PATCH /exams/:id`. O código é imutável; `analytes` substitui a composição inteira. */
+/** Corpo de `PATCH /exams/:id`. `analytes` substitui a composição inteira. */
 export const updateExamRequestSchema = z
   .strictObject({
+    code: code.optional(),
     name: name.optional(),
     sampleTypeId: z.uuid().optional(),
     turnaroundHours: turnaroundHours.optional(),

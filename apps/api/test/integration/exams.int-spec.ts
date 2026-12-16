@@ -331,12 +331,27 @@ describe('cadastro de exames', () => {
       ]);
     });
 
-    it('código não pode ser alterado (400)', async () => {
+    it('corrige o código, normalizado para maiúsculas', async () => {
       const tenant = await f.tenant();
-      const { id } = (await criar(tenant, await corpo(tenant, 'HEMO', [await f.analyte(tenant)])))
+      const { id } = (await criar(tenant, await corpo(tenant, 'HEMOO', [await f.analyte(tenant)])))
         .body as Exame;
 
-      expect((await atualizar(tenant, id, { code: 'OUTRO' })).status).toBe(400);
+      const resposta = await atualizar(tenant, id, { code: ' hemo ' });
+
+      expect(resposta.status).toBe(200);
+      expect((resposta.body as Exame).code).toBe('HEMO');
+    });
+
+    it('trocar para um código já usado no tenant dá 409', async () => {
+      const tenant = await f.tenant();
+      const hb = await f.analyte(tenant);
+      await criar(tenant, await corpo(tenant, 'HEMO', [hb]));
+      const { id } = (await criar(tenant, await corpo(tenant, 'PERFIL', [hb]))).body as Exame;
+
+      const resposta = await atualizar(tenant, id, { code: 'hemo' });
+
+      expect(resposta.status).toBe(409);
+      expect(resposta.body).toMatchObject({ code: 'EXAM_CODE_TAKEN' });
     });
 
     it('exame de outro tenant responde 404', async () => {

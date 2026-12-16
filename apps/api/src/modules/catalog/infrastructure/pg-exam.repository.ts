@@ -36,14 +36,25 @@ const codigoRepetido = (erro: unknown): boolean =>
   erro.code === '23505' &&
   erro.constraint === 'exams_code_uq';
 
+async function traduzindo(fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn();
+  } catch (erro) {
+    if (codigoRepetido(erro)) {
+      throw new ExamCodeTakenError();
+    }
+    throw erro;
+  }
+}
+
 @Injectable()
 export class PgExamRepository implements ExamRepository {
   constructor(@Inject(ID_GENERATOR) private readonly ids: IdGenerator) {}
 
   async create(tx: Transaction, tenantId: string, data: ExamData): Promise<string> {
     const id = this.ids.next();
-    try {
-      await tx.query(
+    await traduzindo(() =>
+      tx.query(
         `INSERT INTO exams (tenant_id, id, code, name, sample_type_id, turnaround_hours,
                             urgent_factor, is_notifiable, is_active)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -58,31 +69,29 @@ export class PgExamRepository implements ExamRepository {
           data.isNotifiable,
           data.isActive,
         ],
-      );
-    } catch (erro) {
-      if (codigoRepetido(erro)) {
-        throw new ExamCodeTakenError();
-      }
-      throw erro;
-    }
+      ),
+    );
     return id;
   }
 
   async update(tx: Transaction, id: string, data: ExamData): Promise<void> {
-    await tx.query(
-      `UPDATE exams
-          SET name = $2, sample_type_id = $3, turnaround_hours = $4, urgent_factor = $5,
-              is_notifiable = $6, is_active = $7, updated_at = now()
-        WHERE id = $1`,
-      [
-        id,
-        data.name,
-        data.sampleTypeId,
-        data.turnaroundHours,
-        data.urgentFactor,
-        data.isNotifiable,
-        data.isActive,
-      ],
+    await traduzindo(() =>
+      tx.query(
+        `UPDATE exams
+            SET code = $2, name = $3, sample_type_id = $4, turnaround_hours = $5,
+                urgent_factor = $6, is_notifiable = $7, is_active = $8, updated_at = now()
+          WHERE id = $1`,
+        [
+          id,
+          data.code,
+          data.name,
+          data.sampleTypeId,
+          data.turnaroundHours,
+          data.urgentFactor,
+          data.isNotifiable,
+          data.isActive,
+        ],
+      ),
     );
   }
 
