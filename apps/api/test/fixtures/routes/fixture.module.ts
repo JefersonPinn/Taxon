@@ -1,5 +1,9 @@
 import { Controller, Get, Module, Post } from '@nestjs/common';
-import { Public, RequirePermission } from '../../../src/core/auth/permission.decorators.js';
+import {
+  Authenticated,
+  Public,
+  RequirePermission,
+} from '../../../src/core/auth/permission.decorators.js';
 
 /** Controllers de exemplo para provar que o guardião de rotas detecta violações. */
 
@@ -26,6 +30,26 @@ class RotasFixtureController {
   @Public()
   @RequirePermission('order.read')
   ambigua(): string {
+    return 'ok';
+  }
+
+  @Get('autenticada')
+  @Authenticated()
+  autenticada(): string {
+    return 'ok';
+  }
+
+  @Get('autenticada-e-publica')
+  @Authenticated()
+  @Public()
+  autenticadaEPublica(): string {
+    return 'ok';
+  }
+
+  @Get('autenticada-e-com-permissao')
+  @Authenticated()
+  @RequirePermission('order.read')
+  autenticadaEComPermissao(): string {
     return 'ok';
   }
 }

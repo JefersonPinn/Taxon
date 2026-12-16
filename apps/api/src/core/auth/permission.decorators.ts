@@ -5,6 +5,7 @@ import type { AuthenticatedRequest } from './request-auth.js';
 /** Metadados lidos pelos guards e pelo guardião de rotas (CLAUDE.md §6.2). */
 export const PERMISSION_METADATA = 'taxon:permission';
 export const PUBLIC_METADATA = 'taxon:public';
+export const AUTHENTICATED_METADATA = 'taxon:authenticated';
 
 /**
  * Informa o escopo do recurso (unidades, clínica, filial) a partir do request. Recurso que o
@@ -27,3 +28,6 @@ export const RequirePermission = (code: PermissionCode, resolver?: Type<Resource
   );
 
 export const Public = () => SetMetadata(PUBLIC_METADATA, true);
+
+/** Exige sessão válida, mas nenhuma permissão: dados do próprio usuário (ex.: `GET /me`). */
+export const Authenticated = () => SetMetadata(AUTHENTICATED_METADATA, true);

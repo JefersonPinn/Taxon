@@ -2,6 +2,8 @@ import type { ActiveMembership } from './login-step.js';
 
 export interface UserAccount {
   readonly id: string;
+  readonly email: string;
+  readonly name: string;
   readonly active: boolean;
   /** `null` enquanto o convite não foi aceito (senha não definida). */
   readonly passwordHash: string | null;

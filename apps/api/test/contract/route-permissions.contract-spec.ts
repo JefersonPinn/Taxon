@@ -17,19 +17,21 @@ async function montar(modulo: unknown): Promise<INestApplication> {
   return app;
 }
 
-describe('[RN-PRM-01] todo endpoint declara permissão ou @Public', () => {
+describe('[RN-PRM-01] todo endpoint declara exatamente uma: permissão, @Authenticated ou @Public', () => {
   let app: INestApplication | undefined;
 
   afterEach(async () => {
     await app?.close();
   });
 
-  it('detecta rota sem declaração e rota pública que também exige permissão', async () => {
+  it('detecta rota sem declaração e rota com mais de uma declaração', async () => {
     app = await montar(RoutesFixtureModule);
 
     expect(findRouteViolations(app)).toEqual([
       { route: 'POST /fixture/sem-declaracao', problem: 'SEM_DECLARACAO' },
-      { route: 'GET /fixture/ambigua', problem: 'PUBLICA_E_COM_PERMISSAO' },
+      { route: 'GET /fixture/ambigua', problem: 'DECLARACAO_CONFLITANTE' },
+      { route: 'GET /fixture/autenticada-e-publica', problem: 'DECLARACAO_CONFLITANTE' },
+      { route: 'GET /fixture/autenticada-e-com-permissao', problem: 'DECLARACAO_CONFLITANTE' },
     ]);
   });
 

@@ -2,6 +2,7 @@ import { Controller, Get, Injectable, Module, NotFoundException, Param } from '@
 import type { LabUnitId, ResourceScope } from '@taxon/shared';
 import { z } from 'zod';
 import {
+  Authenticated,
   Public,
   RequirePermission,
   type ResourceResolver,
@@ -35,6 +36,12 @@ class AuthFixtureController {
   @Get('publica')
   @Public()
   publica(): string {
+    return 'ok';
+  }
+
+  @Get('autenticada')
+  @Authenticated()
+  autenticada(): string {
     return 'ok';
   }
 

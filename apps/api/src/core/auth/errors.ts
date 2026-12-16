@@ -7,6 +7,17 @@ export class MfaRequiredError extends DomainError {
   }
 }
 
+/** Assinar ou retificar exige credencial profissional ativa e verificada (RN-PRM-07). */
+export class CredentialRequiredError extends DomainError {
+  constructor() {
+    super(
+      'CREDENTIAL_REQUIRED',
+      'FORBIDDEN',
+      'É preciso ter credencial profissional verificada e vigente.',
+    );
+  }
+}
+
 /**
  * Suporte sem concessão vigente neste laboratório — ou usuário que nem é suporte: mesma
  * resposta, para não revelar quem é admin da plataforma (RN-IDN-06).

@@ -147,7 +147,7 @@ Como as regras de domínio do `PLANEJAMENTO.md` se traduzem em código. A regra 
 - Os repositórios recebem o `TenantContext`. Não existe método "buscar por id" sem tenant.
 
 ### 6.2 Permissões (PLANEJAMENTO §6)
-- Todo endpoint declara `@RequirePermission(code, resourceResolver?)` **ou** `@Public()`. Um teste de introspecção de rotas falha para endpoints sem declaração.
+- Todo endpoint declara **exatamente uma** destas: `@RequirePermission(code, resourceResolver?)`, `@Authenticated()` (só sessão válida, para dados do próprio usuário como `/me`) ou `@Public()`. Um teste de introspecção de rotas falha para endpoint sem declaração ou com mais de uma.
 - Use apenas códigos do catálogo em `packages/shared`. Nunca use string solta.
 - **Não existe "papel ativo".** A autorização é sempre por permissão e escopo.
 - Requisitos extras de permissão (credencial, MFA, step-up — PLANEJAMENTO §6.2) são verificados num guard dedicado, nunca dentro do caso de uso ou do controller.
@@ -262,7 +262,7 @@ Os detalhes estão em `PLANO_DE_TESTES.md`.
   - [ ] Os testes foram escritos antes da implementação (o histórico mostra o ciclo).
   - [ ] Typecheck, lint, testes, cobertura, mutation e rastreabilidade estão verdes.
   - [ ] Tabela nova tem tenant_id, PK/FK compostas, RLS e entrada no teste de introspecção.
-  - [ ] Endpoint novo tem `@RequirePermission`/`@Public` e testes 401/403/cross-tenant.
+  - [ ] Endpoint novo tem `@RequirePermission`/`@Authenticated`/`@Public` e testes 401/403/cross-tenant.
   - [ ] Mutação nova grava auditoria e, se necessário, outbox.
   - [ ] Nenhum dado pessoal em log, URL ou notificação.
   - [ ] `PLANEJAMENTO.md` e `PLANO_DE_TESTES.md` foram atualizados se a regra mudou.

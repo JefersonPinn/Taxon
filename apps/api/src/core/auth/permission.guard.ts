@@ -8,6 +8,7 @@ import { ModuleRef, Reflector } from '@nestjs/core';
 import { authorize, type ResourceScope } from '@taxon/shared';
 import { RequestContext } from '../context/request-context.js';
 import {
+  AUTHENTICATED_METADATA,
   PERMISSION_METADATA,
   PUBLIC_METADATA,
   type PermissionRequirement,
@@ -40,6 +41,10 @@ export class PermissionGuard implements CanActivate {
       alvos,
     );
     if (exigida === undefined) {
+      // Só sessão (AuthGuard já conferiu); qualquer outra rota sem declaração é negada.
+      if (this.reflector.getAllAndOverride<boolean | undefined>(AUTHENTICATED_METADATA, alvos)) {
+        return true;
+      }
       throw new ForbiddenException();
     }
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();

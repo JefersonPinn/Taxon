@@ -158,7 +158,7 @@ Decisões de UX propostas (padrões adotados):
 - No sistema:
   - Tabela `professional_credentials`: conselho, UF, número, data de verificação e quem verificou.
   - Campo do conselho **parametrizável** (padrão `CRMV`), caso outro profissional legalmente habilitado precise assinar algum exame. 🔎
-  - **A permissão `report.sign` sozinha não basta para assinar.** O usuário também precisa de credencial ativa e verificada pelo Gerente, além de MFA.
+  - **A permissão `report.sign` sozinha não basta para assinar.** O usuário também precisa de credencial ativa e verificada pelo Gerente, além de MFA. "Ativa" é status `VERIFICADA` e `valid_until` vazio ou ainda não vencido; o último dia de validade vale até o fim, no fuso do laboratório. A checagem é a cada request, então suspender a credencial bloqueia na hora.
   - Os dados do estabelecimento (CNPJ, registro no CRMV, endereço) e do RT ficam congelados no laudo.
 - **Pedido de exame:** é um ato do médico-veterinário solicitante. Por isso `requesting_vet_user_id` é obrigatório, e o assistente apenas registra o pedido em nome dele (D6). O vet precisa de CRMV cadastrado.
 
@@ -838,8 +838,9 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 - Login, MFA (TOTP), refresh rotativo, troca de tenant, *step-up*.
 - `TenantContext` (AsyncLocalStorage) + `SET LOCAL app.tenant_id` por transação.
 - `PermissionGuard` com `@RequirePermission(code, resourceResolver)`, avaliação de escopo e requisitos extras.
-- `AuditService` e interceptor; `access_logs`.
+- `AuditService` (caso de uso `@Mutation`, na mesma transação).
 - Endpoint `/me` com permissões efetivas.
+- `access_logs` fica para a Fase 5, junto com os laudos que ele registra.
 
 **Aceite:** testes e2e cobrindo isolamento de tenant, escopo por unidade e filial, assinatura bloqueada sem credencial ou MFA, e auditoria gravada com permissão e perfis.
 
@@ -858,6 +859,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 **Aceite:** e2e do caminho feliz e dos alternativos (rejeição → recoleta; cancelamentos permitidos e negados; pedido de balcão).
 
 ### Fase 5 — Laudo e assinatura
+- `access_logs` na visualização e no download do laudo (RN-AUD-08).
 - Snapshot canônico, manifesto, `SignatureProvider` Ed25519 (KMS em produção, chave local em dev).
 - Worker de PDF (Playwright) com os três modos de cabeçalho; upload WORM; hash.
 - Verificação pública; retificação e anulação; laudo consolidado.

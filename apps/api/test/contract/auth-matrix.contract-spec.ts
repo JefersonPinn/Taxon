@@ -39,14 +39,21 @@ describe('matriz de autenticação e autorização por rota', () => {
   const exigeMfa = (codes: readonly PermissionCode[]) =>
     codes.some((c) => findPermission(c).requiresMfa);
 
+  const exigeCredencial = (codes: readonly PermissionCode[]) =>
+    codes.some((c) => findPermission(c).requiresCredential);
+
   /**
    * Cria usuário com vínculo no tenant e um perfil de escopo TENANT com as permissões dadas.
-   * Por padrão, configura MFA quando alguma permissão o exige (RN-IDN-04).
+   * Por padrão, configura MFA (RN-IDN-04) e credencial verificada (RN-PRM-07) quando alguma
+   * permissão os exige.
    */
   async function usuario(
     tenant: string,
     permissoes: readonly PermissionCode[],
-    { mfa = exigeMfa(permissoes) }: { mfa?: boolean } = {},
+    {
+      mfa = exigeMfa(permissoes),
+      credencial = exigeCredencial(permissoes),
+    }: { mfa?: boolean; credencial?: boolean } = {},
   ): Promise<Usuario> {
     const membershipId = await f.membership(tenant);
     const { rows } = await db.owner.query<{ user_id: string }>(
@@ -55,6 +62,9 @@ describe('matriz de autenticação e autorização por rota', () => {
     );
     const userId = rows[0]?.user_id ?? '';
     await db.owner.query('UPDATE users SET mfa_enabled = $2 WHERE id = $1', [userId, mfa]);
+    if (credencial) {
+      await f.credential(tenant, userId);
+    }
     const perfil = await f.accessProfile(tenant, 'LAB');
     for (const code of permissoes) {
       await f.grantPermission(tenant, perfil, code);
@@ -167,6 +177,18 @@ describe('matriz de autenticação e autorização por rota', () => {
       expect(resultados.filter((r) => r.status !== 200)).toEqual([]);
     });
 
+    it('rota @Authenticated atende quem tem sessão válida, mesmo sem nenhuma permissão', async () => {
+      const { token } = await usuario(tenantA, []);
+
+      const resposta = await chamar({ method: 'GET', path: '/fx/autenticada' }, token);
+
+      expect(resposta.status).toBe(200);
+    });
+
+    it('rota @Authenticated entra na verificação de 401 das rotas protegidas', () => {
+      expect(rotasProtegidas.map((r) => r.path)).toContain('/fx/autenticada');
+    });
+
     it('rota sem declaração é negada mesmo a quem tem todas as permissões (fail-closed)', async () => {
       const { token } = await usuario(tenantA, todasDaAudiencia('order.read'));
 
@@ -220,6 +242,30 @@ describe('matriz de autenticação e autorização por rota', () => {
 
       const resposta = await chamar({ method: 'GET', path: '/fx/faturamento' }, u.token);
       expect(resposta.body).toMatchObject({ code: 'MFA_REQUIRED' });
+    });
+  });
+
+  describe('[RN-PRM-07] credencial profissional exigida por permissão', () => {
+    it('toda rota cuja permissão exige credencial responde 403 CREDENTIAL_REQUIRED a quem não tem', async () => {
+      const comCredencial = rotasComPermissao.filter(
+        (r) => findPermission(r.permission.code).requiresCredential,
+      );
+      const resultados = await Promise.all(
+        comCredencial.map(async (r) => {
+          const u = await usuario(tenantA, [r.permission.code], { credencial: false });
+          const resposta = await chamar(r, u.token, await stepUpSeExigido(r.permission.code, u));
+          return {
+            rota: `${r.method} ${r.path}`,
+            status: resposta.status,
+            code: (resposta.body as { code?: string }).code,
+          };
+        }),
+      );
+
+      expect(comCredencial.length).toBeGreaterThan(0);
+      expect(
+        resultados.filter((r) => r.status !== 403 || r.code !== 'CREDENTIAL_REQUIRED'),
+      ).toEqual([]);
     });
   });
 
