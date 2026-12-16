@@ -1,6 +1,8 @@
 import type {
   AnalyteFormula,
   AnalyteView,
+  ExamAnalyteInput,
+  ExamView,
   Page,
   PageQuery,
   SampleTypeView,
@@ -44,6 +46,34 @@ export interface AnalyteRepository {
     tx: Transaction,
     analyteId: string,
   ): Promise<readonly (readonly AnalyteFormula[])[]>;
+}
+
+export const EXAM_REPOSITORY = Symbol('EXAM_REPOSITORY');
+
+export type ExamData = Omit<ExamView, 'id' | 'analytes'>;
+
+export interface ExamAnalyteRef extends AnalyteFormula {
+  readonly id: string;
+}
+
+/** Repositório de exames e da sua composição; o tenant é o da transação (RLS). */
+export interface ExamRepository {
+  /** Lança `ExamCodeTakenError` se o código já existir no tenant. Devolve o id. */
+  create(tx: Transaction, tenantId: string, data: ExamData): Promise<string>;
+  update(tx: Transaction, id: string, data: ExamData): Promise<void>;
+  /** Substitui a composição; a posição na lista é a ordem de exibição. */
+  replaceAnalytes(
+    tx: Transaction,
+    tenantId: string,
+    examId: string,
+    items: readonly ExamAnalyteInput[],
+  ): Promise<void>;
+  /** `lock` trava a linha do exame (`FOR UPDATE`); `undefined` se não existir no tenant. */
+  find(tx: Transaction, id: string, lock: boolean): Promise<ExamView | undefined>;
+  list(tx: Transaction, page: PageQuery): Promise<Page<ExamView>>;
+  /** Analitos do tenant entre os ids dados, na ordem dos ids; os inexistentes ficam de fora. */
+  analytesByIds(tx: Transaction, ids: readonly string[]): Promise<readonly ExamAnalyteRef[]>;
+  sampleTypeExists(tx: Transaction, id: string): Promise<boolean>;
 }
 
 export const SAMPLE_TYPE_REPOSITORY = Symbol('SAMPLE_TYPE_REPOSITORY');

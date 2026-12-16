@@ -39,6 +39,38 @@ export class AnalyteFieldNotApplicableError extends DomainError {
   }
 }
 
+/** Código já usado por outro exame do tenant (o código é normalizado para maiúsculas). */
+export class ExamCodeTakenError extends DomainError {
+  constructor() {
+    super('EXAM_CODE_TAKEN', 'CONFLICT', 'Já existe um exame com esse código.');
+  }
+}
+
+/** Inexistente ou de outro tenant: a mesma resposta, sem revelar existência. */
+export class ExamNotFoundError extends DomainError {
+  constructor() {
+    super('EXAM_NOT_FOUND', 'NOT_FOUND', 'Exame não encontrado.');
+  }
+}
+
+/** Analito informado na composição não existe no tenant (ou é de outro tenant). */
+export class ExamAnalyteUnknownError extends DomainError {
+  constructor() {
+    super('EXAM_ANALYTE_UNKNOWN', 'INVALID', 'Um dos analitos do exame não existe no laboratório.');
+  }
+}
+
+/** Tipo de amostra informado não existe no tenant (ou é de outro tenant). */
+export class ExamSampleTypeUnknownError extends DomainError {
+  constructor() {
+    super(
+      'EXAM_SAMPLE_TYPE_UNKNOWN',
+      'INVALID',
+      'O tipo de amostra do exame não existe no laboratório.',
+    );
+  }
+}
+
 export class FormulaSyntaxError extends DomainError {
   constructor(position: number) {
     super(

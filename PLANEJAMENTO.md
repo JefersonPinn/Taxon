@@ -776,6 +776,7 @@ REST com prefixo `/api/v1`. Regras gerais:
 - Cadastros não têm `DELETE`: registros referenciados pelo histórico são desativados (`is_active = false`). Faixas de referência só têm `POST`, que encerra a vigência anterior e cria a nova (§5).
 - Código e tipo de resultado do analito são imutáveis depois do cadastro: trocar o código quebraria fórmulas e trocar o tipo invalidaria resultados e faixas. Para mudar, cadastra-se um analito novo e desativa-se o antigo. Unidade e casas decimais só existem para numérico e calculado, fórmula só para calculado e opções só para qualitativo.
 - A fórmula é validada em dois momentos. No cadastro e na alteração do analito, só ela mesma: sintaxe e auto-referência. Referências a analitos fora do exame e ciclos são checados por exame: ao montar o exame e ao alterar a fórmula de um analito, que é revalidada em todos os exames que o usam (RN-FORM-03). Resultados já gravados não mudam, porque usam o snapshot.
+- O código do exame segue a mesma regra do analito: normalizado para maiúsculas, único no tenant e imutável. A composição é enviada inteira e na ordem de exibição; alterá-la substitui a anterior, e pedidos já feitos não mudam porque guardam snapshot.
 
 ```
 POST   /auth/login | /auth/mfa/verify | /auth/refresh | /auth/logout | /auth/switch-tenant | /auth/step-up

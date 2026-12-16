@@ -106,6 +106,29 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ isActive: false });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateExamUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/exams')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({
+          code: 'HEMO',
+          name: 'Hemograma',
+          sampleTypeId: await f.sampleType(tenant),
+          turnaroundHours: 24,
+          analytes: [{ analyteId: await f.analyte(tenant) }],
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateExamUseCase: async () => {
+      const tenant = await f.tenant();
+      const exame = await f.exam(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/exams/${exame}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSampleTypeUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())
