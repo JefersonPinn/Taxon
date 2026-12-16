@@ -6,3 +6,7 @@ export * from './permissions/authorize.js';
 export * from './permissions/profile-rules.js';
 export type * from './domain/ids.js';
 export * from './auth/schemas.js';
+export * from './range/select-range.js';
+export * from './range/classify.js';
+export * from './range/age-in-months.js';
+export * from './range/parse-result-value.js';
