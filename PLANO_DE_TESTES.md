@@ -420,7 +420,7 @@ Ficam em `apps/api/test/support/` e `packages/shared/test-support/`.
 - Fora do gate: os pacotes de ferramentas (`packages/eslint-config`, `tools/*`), que têm testes de comportamento próprios.
 
 ### 13.2 Mutação (Stryker)
-- **Escopo:** `packages/shared/src/**` e `apps/api/src/modules/*/domain/**`. A configuração do Stryker na API entra junto com o primeiro módulo de domínio (Fase 2).
+- **Escopo:** `packages/shared/src/**` e `apps/api/src/modules/*/domain/**`. Na API, o Stryker roda só os testes unitários do domínio (`vitest.mutation.config.ts`), sem banco: regra de domínio precisa de teste unitário que a mate.
 - **Limites:** `break: 80`, `low: 85` e `high: 90`, que é a meta.
 - **No CI:** execução completa via `pnpm test:mutation` enquanto couber no orçamento de 10 min; acima disso, passa a modo incremental (só arquivos alterados) no PR, com a execução completa no nightly.
 - Mutantes sobreviventes em `range`, `formula` e `state-machines` são tratados como bug de teste e corrigidos antes do merge.
@@ -454,7 +454,7 @@ Ficam em `apps/api/test/support/` e `packages/shared/test-support/`.
 
 Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada. Quando uma fase é concluída, ela entra na linha abaixo; a partir daí o `pnpm test:trace` exige teste para todo ID listado nela.
 
-**Fases concluídas:** 0, 1
+**Fases concluídas:** 0, 1, 2
 
 | Fase | Primeiros testes (Red) | Depois (Green) |
 |---|---|---|

@@ -12,6 +12,7 @@
     "test": "vitest run --coverage",
     "test:unit": "vitest run --project unit",
     "test:int": "vitest run --project integration",
+    "test:mutation": "stryker run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsc -p tsconfig.build.json && node --env-file=../../.env dist/core/db/migrate-cli.js",
     "db:seed": "tsc -p tsconfig.build.json && node --env-file=../../.env dist/core/db/seed/seed-cli.js"
@@ -33,6 +34,8 @@
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.6.3",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@swc/core": "^1.16.30",
     "@taxon/eslint-config": "workspace:*",
     "@taxon/tsconfig": "workspace:*",
