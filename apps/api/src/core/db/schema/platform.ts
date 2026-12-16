@@ -77,6 +77,8 @@ export const permissions = pgTable(
     description: text().notNull(),
     requiresMfa: boolean().notNull(),
     requiresCredential: boolean().notNull(),
+    // Default só para a migration em base já semeada; o valor real vem do sync do catálogo.
+    requiresStepUp: boolean().notNull().default(false),
   },
   (t) => [check('permissions_audience_ck', inList(t.audience, PERMISSION_AUDIENCES))],
 );
