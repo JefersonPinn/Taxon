@@ -13,3 +13,10 @@ export class SpeciesNotFoundError extends DomainError {
     super('SPECIES_NOT_FOUND', 'NOT_FOUND', 'Espécie não encontrada.');
   }
 }
+
+/** Inexistente ou de outro tenant: a mesma resposta, sem revelar existência. */
+export class SampleTypeNotFoundError extends DomainError {
+  constructor() {
+    super('SAMPLE_TYPE_NOT_FOUND', 'NOT_FOUND', 'Tipo de amostra não encontrado.');
+  }
+}

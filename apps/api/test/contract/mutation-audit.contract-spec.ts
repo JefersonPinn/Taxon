@@ -89,6 +89,23 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ isActive: false });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateSampleTypeUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/sample-types')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ name: 'Soro' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateSampleTypeUseCase: async () => {
+      const tenant = await f.tenant();
+      const tipo = await f.sampleType(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/sample-types/${tipo}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
   };
 
   beforeAll(async () => {
