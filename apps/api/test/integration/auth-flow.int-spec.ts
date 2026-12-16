@@ -383,6 +383,30 @@ describe('fluxo de login (PLANEJAMENTO §6.1)', () => {
       expect((await refresh(cookie)).status).toBe(401);
     });
 
+    describe('[RN-IDN-07] sessão dura no máximo 12 h desde o login', () => {
+      const prazos = async (tenant: string) =>
+        (
+          await db.owner.query<{ expires_at: Date }>(
+            'SELECT expires_at FROM user_sessions WHERE tenant_id = $1 ORDER BY created_at',
+            [tenant],
+          )
+        ).rows.map((r) => r.expires_at.toISOString());
+
+      it('renovar o refresh mantém o prazo do login, sem estender', async () => {
+        const { cookie, tenant } = await sessao();
+        await db.owner.query(
+          "UPDATE user_sessions SET expires_at = now() + interval '10 minutes' WHERE tenant_id = $1",
+          [tenant],
+        );
+        const [doLogin] = await prazos(tenant);
+
+        const resposta = await refresh(cookie);
+
+        expect(resposta.status).toBe(200);
+        expect(await prazos(tenant)).toEqual([doLogin, doLogin]);
+      });
+    });
+
     it('refresh sem cookie ou com valor desconhecido recebe 401', async () => {
       expect((await http().post('/auth/refresh')).status).toBe(401);
       expect((await refresh('taxon_refresh=desconhecido')).status).toBe(401);

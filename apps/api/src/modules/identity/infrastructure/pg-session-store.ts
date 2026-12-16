@@ -3,13 +3,14 @@ import { TenantDatabase } from '../../../core/db/tenant-database.js';
 import { ID_GENERATOR, type IdGenerator } from '../../../core/ids/id-generator.js';
 import type { NewSession, RotateResult, SessionStore } from '../domain/ports.js';
 
-/** Validade do refresh, renovada a cada troca (PLANEJAMENTO §5.2). */
+/** Duração máxima da sessão, contada do login; a troca do refresh herda o prazo (PLANEJAMENTO §5.2). */
 export const REFRESH_TTL_SECONDS = 12 * 60 * 60;
 
 interface Atual {
   user_id: string;
   tenant_id: string;
   family_id: string;
+  expires_at: Date;
   revogada: boolean;
   expirada: boolean;
   ip: string | null;
@@ -46,7 +47,7 @@ export class PgSessionStore implements SessionStore {
   async rotate(tokenHash: string, newTokenHash: string): Promise<RotateResult> {
     return await this.db.runWithoutTenant(async (c) => {
       const { rows } = await c.query<Atual>(
-        `SELECT user_id, tenant_id, family_id, ip, user_agent,
+        `SELECT user_id, tenant_id, family_id, expires_at, ip, user_agent,
                 revoked_at IS NOT NULL AS revogada, expires_at <= now() AS expirada
            FROM user_sessions WHERE refresh_token_hash = $1 FOR UPDATE`,
         [tokenHash],
@@ -68,14 +69,14 @@ export class PgSessionStore implements SessionStore {
       await c.query(
         `INSERT INTO user_sessions
            (id, user_id, tenant_id, refresh_token_hash, family_id, expires_at, ip, user_agent)
-         VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
         [
           this.ids.next(),
           atual.user_id,
           atual.tenant_id,
           newTokenHash,
           atual.family_id,
-          REFRESH_TTL_SECONDS,
+          atual.expires_at,
           atual.ip,
           atual.user_agent,
         ],
