@@ -95,12 +95,12 @@ Decisões de UX propostas (padrões adotados):
 | Idade do paciente | `birth_date` + `birth_date_is_estimated`. A idade em meses é calculada na **data da coleta** e congelada no resultado. | A faixa etária depende da idade no momento da coleta. Silvestres costumam ter idade estimada. |
 | Idade desconhecida | Usa somente faixas sem limite de idade (`min_age_months` e `max_age_months` nulos). Se não houver, o resultado é `SEM_REFERENCIA`. | Evita aplicar uma faixa errada, o que contraria a regra "não usar faixa de outra espécie". |
 | Sexo desconhecido | No paciente, sexo é `M`, `F` ou `UNKNOWN`. Na faixa, é `M`, `F` ou `ANY`. A faixa do sexo exato tem prioridade; sem ela, vale `ANY`. Paciente `UNKNOWN` só usa faixa `ANY`. | A regra fica determinística e explicável. |
-| Sobreposição de faixas | *Exclusion constraint* (`btree_gist`) sobre `(tenant, analito, espécie, sexo, int4range(idade), daterange(vigência))`. | Garante, no próprio banco, no máximo uma faixa aplicável. |
+| Sobreposição de faixas | *Exclusion constraint* (`btree_gist`) sobre `(tenant, analito, espécie, sexo, int4range(idade, '[)'), tstzrange(vigência, '[)'))`. Idade nula conta como 0 no limite inferior; por isso, faixa sem idade e faixa por idade do mesmo sexo não coexistem. | Garante, no próprio banco, no máximo uma faixa aplicável. |
 | Edição de faixas | As faixas **não são editadas**. Uma alteração encerra a vigência (`valid_to`) e cria outra linha. | ALCOA (Original/Durável). Resultados antigos continuam rastreáveis até a faixa usada. |
 | Exame × analito | Um `exam` é um painel solicitável e faturável. Um `analyte` é o parâmetro medido. A ligação é N:N (`exam_analytes`), com ordem de exibição. | Exemplo: o hemograma é um exame com cerca de 20 analitos, e o mesmo analito pode aparecer em vários exames. |
 | Metodologia | Fica no analito (padrão) e pode ser sobrescrita no resultado. Entra no snapshot. | A UI exige exibir a metodologia. |
 | Resultados não numéricos | `result_type`: `NUMERIC`, `QUALITATIVE` (opções com marca de "normal"), `TEXT` e `CALCULATED`. | Cobre urinálise, parasitológico, morfologia e índices. |
-| Analitos calculados | Fórmula numa **DSL restrita**: operadores `+ - * /`, parênteses e referência `{CODIGO}` a outros analitos do mesmo exame. Usa parser próprio, **sem `eval`**. O cálculo roda quando todos os insumos estão preenchidos. | Exemplos: VCM, HCM, relação A/G, globulinas. A DSL é segura e auditável. |
+| Analitos calculados | Fórmula numa **DSL restrita**: operadores `+ - * /`, parênteses, números com ponto decimal e referência `{CODIGO}` a outros analitos do mesmo exame. Não há menos unário (use `0 - {X}`). Usa parser próprio, **sem `eval`**. O cálculo roda quando todos os insumos estão preenchidos; divisão por zero deixa o resultado pendente. O código do analito tem formato único (letra maiúscula seguida de maiúsculas, dígitos ou `_`), normalizado para maiúsculas no cadastro e o mesmo aceito pela DSL. | Exemplos: VCM, HCM, relação A/G, globulinas. A DSL é segura e auditável. |
 | Precisão | `decimals` por analito. O valor é guardado como `NUMERIC` mais o texto digitado (`value_raw`). | Preserva o original digitado (ALCOA: Original). |
 | `CRÍTICO` sem direção | Os status são `OK`, `ABAIXO`, `ACIMA`, `CRITICO_BAIXO`, `CRITICO_ALTO`, `ALTERADO` (qualitativo fora do normal), `SEM_REFERENCIA` e `NAO_APLICAVEL` (texto). | O laudo fica clínico e inequívoco. |
 | Estado do pedido × do item | Três máquinas de estado: **pedido**, **item** e **amostra** (§8). O status do pedido é recalculado a partir dos itens. | Necessário para a liberação por exame (D2). |
@@ -575,6 +575,9 @@ classify(value, range, resultType):
     → OK
 ```
 
+- A vigência é semiaberta: a faixa vale de `valid_from` (inclusivo) até `valid_to` (exclusivo), igual à EXCLUDE do banco. No instante em que uma faixa fecha, a nova já vale.
+- Se o analito só tem faixas por idade e o paciente não tem idade informada, o resultado é `SEM_REFERENCIA`.
+- A idade em meses é contada entre datas de calendário (nascimento e data local da coleta no fuso do tenant).
 - A comparação usa **decimal** (biblioteca `decimal.js`), nunca float.
 - O valor é arredondado para `decimals` **somente na exibição**; a classificação usa o valor digitado.
 - Os limites são inclusivos: `optimal_min ≤ v ≤ optimal_max` é OK.

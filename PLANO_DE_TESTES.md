@@ -122,6 +122,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 |---|---|---|---|
 | RN-CAT-01 | Espécie dinâmica por tenant | Cadastrar "Grilo" no tenant A não aparece em B; nome único case-insensitive no tenant | I |
 | RN-CAT-02 | Exame ↔ analitos N:N ordenados | Um analito usado em 2 exames; a ordem de exibição é respeitada | I |
+| RN-CAT-03 | Formato do código do analito | `rel_ag` é salvo como `REL_AG`; `A/G`, `Na+`, `4T` e vazio são rejeitados; todo código aceito pode ser referenciado em fórmula | U |
 | RN-RANGE-01 | Sem sobreposição | Duas faixas vigentes que se sobrepõem em idade (mesmo analito, espécie e sexo) são rejeitadas pela EXCLUDE; faixas adjacentes `[0,12)` e `[12,∞)` são aceitas | I (DB) |
 | RN-RANGE-02 | Coerência dos limites | `critical_min > optimal_min` é rejeitado (CHECK e Zod) | U, I |
 | RN-RANGE-03 | Sem faixa é `SEM_REFERENCIA` | Espécie sem faixa cadastrada dá `SEM_REFERENCIA`, **mesmo havendo faixa de outra espécie** para o analito | U, I |

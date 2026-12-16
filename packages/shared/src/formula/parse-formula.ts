@@ -1,3 +1,5 @@
+import { ANALYTE_CODE_PATTERN } from '../catalog/analyte-code.js';
+
 export type BinaryOperator = '+' | '-' | '*' | '/';
 
 export type FormulaAst =
@@ -32,7 +34,7 @@ class SyntaxFailure extends Error {
 }
 
 const NUMBER = /\d+(?:\.\d+)?/y;
-const REFERENCE = /\{([A-Z][A-Z0-9_]*)\}/y;
+const REFERENCE = new RegExp(`\\{(${ANALYTE_CODE_PATTERN})\\}`, 'y');
 const WHITESPACE = /\s+/y;
 
 function matchAt(pattern: RegExp, source: string, position: number): RegExpExecArray | null {
