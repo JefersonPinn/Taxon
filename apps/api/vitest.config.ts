@@ -45,7 +45,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'integration',
-          include: ['src/**/*.int-spec.ts', 'test/**/*.int-spec.ts'],
+          include: ['src/**/*.int-spec.ts', 'test/**/*.int-spec.ts', 'test/**/*.contract-spec.ts'],
           globalSetup: ['./test/support/db/global-setup.ts'],
           pool: 'forks',
           testTimeout: 30000,

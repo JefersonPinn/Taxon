@@ -83,6 +83,11 @@ describe('catálogo de permissões (PLANEJAMENTO §6.3)', () => {
     });
   });
 
+  it('[RN-IDN-05] exige reautenticação recente (step-up) só para assinar e retificar laudo', () => {
+    const comStepUp = PERMISSIONS.filter((p) => p.requiresStepUp).map((p) => p.code);
+    expect(comStepUp.sort()).toEqual(['report.amend', 'report.sign']);
+  });
+
   it('não exige credencial em nenhuma outra permissão', () => {
     const comCredencial = PERMISSIONS.filter((p) => p.requiresCredential).map((p) => p.code);
     expect(comCredencial.sort()).toEqual(['report.amend', 'report.sign']);

@@ -254,6 +254,9 @@ taxon/
 | Isolamento | FK composta `(tenant_id, id)` + **RLS do Postgres** (`current_setting('app.tenant_id')`) + filtro na aplicação | Defesa em profundidade com três camadas. |
 | Papéis do banco | `taxon_migrator` (DDL), `taxon_app` (sem `UPDATE/DELETE/TRUNCATE` em tabelas append-only; sem `BYPASSRLS`) e `taxon_readonly` | Mínimo privilégio. |
 | Auth | Access JWT de 15 min + refresh token rotativo (cookie httpOnly, SameSite=strict), argon2id, TOTP | MFA obrigatório para quem tem `report.sign`, `report.amend` ou `billing.manage`. |
+| Bibliotecas de auth | JWT com `jose` (EdDSA/Ed25519, `kid` para rotação); argon2id pelo `crypto.argon2` nativo do Node (hash em formato PHC); TOTP com `otpauth` | Sem addon nativo para compilar; dependências mínimas e mantidas. |
+| Etapas do login e sessão | Entre senha, TOTP e escolha do laboratório: token de etapa de 5 min (`step+jwt`), que não vale como access token. Refresh opaco (só o hash em `user_sessions`), válido por 12 h e renovado a cada troca; reuso revoga a família. Segredo TOTP cifrado com AES-256-GCM por chave da plataforma (`users` é global), amarrado ao id do usuário | Estações compartilhadas no lab: sessão cai a cada turno; MFA não depende de chave de tenant. |
+| Autorização por request | Guards globais (`APP_GUARD`): autenticação → 401; permissão → 403; requisitos extras da permissão (§6.2) → 403 com código próprio (`MFA_REQUIRED`), só para quem já tem a permissão. Perfis, status do vínculo e MFA configurado lidos do banco a cada request (o token não carrega permissões); recurso de outro tenant → 404 pelo RLS | Revogação vale na hora; rota sem declaração é negada em execução (fail-closed), não só no teste. |
 | Eventos | **Transactional outbox** (`domain_events`) → relay → BullMQ | Nenhuma notificação se perde nem é enviada para uma transação revertida. |
 | PDF | Playwright (Chromium headless) num worker separado, renderizando HTML/CSS próprio | Fidelidade tipográfica; isola o processo pesado. |
 | Storage | S3-compatível com Object Lock em produção; adapter de sistema de arquivos com regras WORM em dev | WORM para laudos (§4.4). A edição comunitária do MinIO não distribui mais binários prontos. |
@@ -285,7 +288,7 @@ O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS
 - `memberships (tenant_id, user_id, member_type: LAB | CLINIC, status)`: um usuário pode ter vínculos em vários tenants.
 - Fluxo:
   1. Login com e-mail, senha e TOTP (quando exigido).
-  2. Se houver mais de um vínculo, aparece a tela "Escolha o laboratório".
+  2. Se houver mais de um vínculo, aparece a tela "Escolha o laboratório". A lista vem da função `auth_user_memberships` (SECURITY DEFINER, só vínculos ativos de tenants ativos do próprio usuário), porque sem tenant no contexto o RLS esconde `memberships`.
   3. O sistema emite um JWT com `sub`, `tenant_id` e `membership_id`.
   4. A troca de tenant emite um novo token.
 - O convite de usuário é feito pelo lab: o usuário recebe o link e define a senha, ou só ganha o novo vínculo se já tiver conta.
@@ -311,6 +314,7 @@ membership_profiles (membership × profile × escopo)
 - **Requisitos extras** em algumas permissões, verificados num guard dedicado:
   - `report.sign` e `report.amend`: credencial profissional ativa e verificada + MFA + reautenticação no ato.
   - `billing.manage`: MFA.
+  - **Reautenticação no ato (step-up):** `POST /auth/step-up` com o código TOTP e o access token atual devolve um token de 5 min, amarrado ao usuário e ao vínculo, enviado no cabeçalho `X-Step-Up-Token`. Vale para várias assinaturas dentro da janela. Quais permissões exigem step-up é atributo do catálogo (`requiresStepUp`).
 - O catálogo de permissões fica em `packages/shared`, e o front usa as mesmas constantes para mostrar ou esconder a UI.
 
 ### 6.3 Catálogo de permissões (MVP)

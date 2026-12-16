@@ -12,12 +12,16 @@ interface PermissionDefinition {
   readonly description: string;
   readonly requiresMfa: boolean;
   readonly requiresCredential: boolean;
+  /** Reautenticação no ato (step-up de 5 min), além do MFA (PLANEJAMENTO §6.2). */
+  readonly requiresStepUp: boolean;
 }
 
 const lab = <C extends string>(
   code: C,
   description: string,
-  extra: Partial<Pick<PermissionDefinition, 'requiresMfa' | 'requiresCredential'>> = {},
+  extra: Partial<
+    Pick<PermissionDefinition, 'requiresMfa' | 'requiresCredential' | 'requiresStepUp'>
+  > = {},
 ) =>
   ({
     code,
@@ -25,6 +29,7 @@ const lab = <C extends string>(
     description,
     requiresMfa: false,
     requiresCredential: false,
+    requiresStepUp: false,
     ...extra,
   }) as const satisfies PermissionDefinition;
 
@@ -35,6 +40,7 @@ const clinic = <C extends string>(code: C, description: string) =>
     description,
     requiresMfa: false,
     requiresCredential: false,
+    requiresStepUp: false,
   }) as const satisfies PermissionDefinition;
 
 export const PERMISSIONS = [
@@ -59,8 +65,16 @@ export const PERMISSIONS = [
   lab('result.enter', 'Digitar e corrigir resultados antes da liberação'),
   lab('result.submit', 'Enviar item para liberação'),
   lab('result.review', 'Conferência independente de resultados'),
-  lab('report.sign', 'Assinar e liberar laudo', { requiresMfa: true, requiresCredential: true }),
-  lab('report.amend', 'Retificar laudo', { requiresMfa: true, requiresCredential: true }),
+  lab('report.sign', 'Assinar e liberar laudo', {
+    requiresMfa: true,
+    requiresCredential: true,
+    requiresStepUp: true,
+  }),
+  lab('report.amend', 'Retificar laudo', {
+    requiresMfa: true,
+    requiresCredential: true,
+    requiresStepUp: true,
+  }),
   lab('report.read', 'Ver laudos'),
   lab('critical.acknowledge', 'Registrar comunicação de valor crítico'),
   lab('billing.read', 'Consultar faturamento'),

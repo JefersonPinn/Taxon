@@ -1,4 +1,15 @@
+import { createPrivateKey } from 'node:crypto';
 import { z } from 'zod';
+
+function ehChaveEd25519(pem: string): boolean {
+  try {
+    return createPrivateKey(pem).asymmetricKeyType === 'ed25519';
+  } catch {
+    return false;
+  }
+}
+
+const CHAVE_MFA_INVALIDA = 'deve ter 32 bytes em base64';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -6,13 +17,27 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .refine((valor) => /^postgres(ql)?:\/\//.test(valor), 'deve ser uma URL postgres://'),
+  AUTH_JWT_PRIVATE_KEY: z
+    .string({ error: 'obrigatória' })
+    .transform((valor) => valor.replaceAll('\\n', '\n'))
+    .refine(ehChaveEd25519, 'deve ser uma chave privada Ed25519 em PEM'),
+  AUTH_MFA_ENCRYPTION_KEY: z
+    .string({ error: CHAVE_MFA_INVALIDA })
+    .regex(/^[A-Za-z0-9+/]{43}=$/, CHAVE_MFA_INVALIDA)
+    .transform((valor) => Buffer.from(valor, 'base64')),
 });
 
 export interface AppConfig {
   readonly nodeEnv: z.infer<typeof envSchema>['NODE_ENV'];
   readonly port: number;
   readonly databaseUrl: string;
+  /** PEM PKCS#8 Ed25519 que assina o access JWT (PLANEJAMENTO §5.2). */
+  readonly jwtPrivateKey: string;
+  /** Chave AES-256 da plataforma que cifra o segredo TOTP dos usuários. */
+  readonly mfaEncryptionKey: Buffer;
 }
+
+export const APP_CONFIG = Symbol('AppConfig');
 
 /**
  * Valida as variáveis de ambiente na inicialização. Falha cedo, citando apenas
@@ -26,6 +51,12 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       .join('; ');
     throw new Error(`Configuração inválida — ${problemas}`);
   }
-  const { NODE_ENV, PORT, DATABASE_URL } = resultado.data;
-  return { nodeEnv: NODE_ENV, port: PORT, databaseUrl: DATABASE_URL };
+  const d = resultado.data;
+  return {
+    nodeEnv: d.NODE_ENV,
+    port: d.PORT,
+    databaseUrl: d.DATABASE_URL,
+    jwtPrivateKey: d.AUTH_JWT_PRIVATE_KEY,
+    mfaEncryptionKey: d.AUTH_MFA_ENCRYPTION_KEY,
+  };
 }
