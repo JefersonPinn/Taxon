@@ -1,0 +1,18 @@
+export const speciesMessages = {
+  title: 'Espécies',
+  create: 'Nova espécie',
+  edit: (nome: string) => `Editar ${nome}`,
+  formCreate: 'Nova espécie',
+  formEdit: 'Editar espécie',
+  commonName: 'Nome comum',
+  scientificName: 'Nome científico',
+  active: 'Ativa',
+  inactive: 'Inativa',
+  status: 'Situação',
+  actions: 'Ações',
+  save: 'Salvar',
+  cancel: 'Cancelar',
+  loadMore: 'Carregar mais',
+  empty: 'Nenhuma espécie cadastrada.',
+  loading: 'Carregando…',
+} as const;

@@ -1,29 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ProfileGrant } from '@taxon/shared';
+import type { MeView } from '@taxon/shared';
 import type { RequestAuth } from '../../../core/auth/request-auth.js';
 import { SessionRequiredError } from '../domain/errors.js';
-import type { ActiveMembership } from '../domain/login-step.js';
 import {
   USER_ACCOUNTS,
   USER_MEMBERSHIPS,
   type UserAccountRepository,
   type UserMembershipDirectory,
 } from '../domain/ports.js';
-
-export interface MeView {
-  readonly user: {
-    readonly id: string;
-    readonly name: string;
-    readonly email: string;
-    readonly mfaEnabled: boolean;
-  };
-  readonly tenantId: string;
-  readonly membershipId: string | null;
-  readonly supportGrantId?: string;
-  readonly memberships: readonly Omit<ActiveMembership, 'memberType'>[];
-  /** Mesmo formato que o `can()` do shared recebe: o front decide como o backend (RN-PRM-08). */
-  readonly grants: readonly ProfileGrant[];
-}
 
 /** Quem está na sessão: dados do usuário, vínculos e permissões efetivas (PLANEJAMENTO §6). */
 @Injectable()

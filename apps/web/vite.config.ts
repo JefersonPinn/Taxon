@@ -8,6 +8,17 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  // Em dev, a API fica na mesma origem do front (`/api`), para o cookie de refresh
+  // (httpOnly, SameSite=Strict, path /auth) funcionar: o caminho do cookie é reescrito.
+  server: {
+    proxy: {
+      '/api': {
+        target: process.env.TAXON_API_URL ?? 'http://localhost:3000',
+        rewrite: (path) => path.replace(/^\/api/, ''),
+        cookiePathRewrite: { '/auth': '/api/auth' },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],

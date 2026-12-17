@@ -259,6 +259,7 @@ taxon/
 | Auth | Access JWT de 15 min + refresh token rotativo (cookie httpOnly, SameSite=strict), argon2id, TOTP | MFA obrigatório para quem tem `report.sign`, `report.amend` ou `billing.manage`. |
 | Bibliotecas de auth | JWT com `jose` (EdDSA/Ed25519, `kid` para rotação); argon2id pelo `crypto.argon2` nativo do Node (hash em formato PHC); TOTP com `otpauth` | Sem addon nativo para compilar; dependências mínimas e mantidas. |
 | Etapas do login e sessão | Entre senha, TOTP e escolha do laboratório: token de etapa de 5 min (`step+jwt`), que não vale como access token. Refresh opaco (só o hash em `user_sessions`), trocado a cada uso; a sessão dura no máximo 12 h desde o login (a troca herda o prazo, não o estende); reuso revoga a família. Segredo TOTP cifrado com AES-256-GCM por chave da plataforma (`users` é global), amarrado ao id do usuário | Estações compartilhadas no lab: sessão cai a cada turno; MFA não depende de chave de tenant. |
+| Sessão no front | Access token só em memória (nunca em `localStorage`); ao abrir a página, `/auth/refresh` recupera a sessão, e renovações simultâneas viram uma só. A API fica na mesma origem do front (`/api`; em dev, proxy do Vite, que reescreve o caminho do cookie). Trocar de laboratório ou sair limpa o cache de dados | O token não fica exposto a script injetado; o cookie SameSite=Strict exige mesma origem; o refresh rotativo derruba a família se for reusado. |
 | Autorização por request | Guards globais (`APP_GUARD`): autenticação → 401; permissão → 403; requisitos extras da permissão (§6.2) → 403 com código próprio (`MFA_REQUIRED`), só para quem já tem a permissão. Perfis, status do vínculo e MFA configurado lidos do banco a cada request (o token não carrega permissões); recurso de outro tenant → 404 pelo RLS | Revogação vale na hora; rota sem declaração é negada em execução (fail-closed), não só no teste. |
 | Eventos | **Transactional outbox** (`domain_events`) → relay → BullMQ | Nenhuma notificação se perde nem é enviada para uma transação revertida. |
 | PDF | Playwright (Chromium headless) num worker separado, renderizando HTML/CSS próprio | Fidelidade tipográfica; isola o processo pesado. |
@@ -842,7 +843,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 ### Fase 0 — Fundação (monorepo)
 - pnpm + Turborepo, `packages/tsconfig` (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESLint, Prettier, Husky com lint-staged, commitlint.
 - `apps/api`: NestJS com config (Zod para env), logger estruturado (pino), healthcheck.
-- `apps/web`: Vite, React, Tailwind, shadcn/ui (tema claro de alto contraste, utilitário `num`), Router, TanStack Query.
+- `apps/web`: Vite, React, Tailwind, shadcn/ui (tema claro de alto contraste, utilitário `num`), TanStack Router (rotas em código), TanStack Query.
 - `packages/shared`: esqueleto de enums e catálogo de permissões.
 - Serviços locais nativos (PostgreSQL 16) e CI do GitHub Actions (formatação, typecheck, lint, test, com Postgres em service container).
 
@@ -876,7 +877,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 - CRUDs: unidades, clínicas, filiais, usuários, convites, perfis, credenciais, espécies, tipos de amostra, analitos (com DSL de fórmula validada), exames, faixas (vigência), tabelas de preço, tutores (dados cifrados), pacientes.
 - `packages/shared/range` (seleção e classificação) e `formula` (parser e avaliador) com cobertura ≥ 95%.
 
-**Aceite:** testes unitários e e2e; telas administrativas mínimas no front.
+**Aceite:** testes unitários, de integração da API e de componente das telas (com axe); telas administrativas mínimas no front. O E2E no navegador (Playwright) entra na Fase 7, com a infraestrutura da jornada completa (`PLANO_DE_TESTES.md` §12).
 
 ### Fase 4 — Fluxo operacional
 - Motor de máquinas de estado e transições de pedido, item e amostra.

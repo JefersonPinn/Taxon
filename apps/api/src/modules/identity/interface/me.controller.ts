@@ -1,7 +1,8 @@
 import { Controller, Get, Req } from '@nestjs/common';
 import { Authenticated } from '../../../core/auth/permission.decorators.js';
 import type { AuthenticatedRequest } from '../../../core/auth/request-auth.js';
-import { GetMeUseCase, type MeView } from '../application/get-me.use-case.js';
+import type { MeView } from '@taxon/shared';
+import { GetMeUseCase } from '../application/get-me.use-case.js';
 
 @Controller('me')
 export class MeController {
