@@ -172,7 +172,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-ITEM-03 | Submissão exige completude | Analito obrigatório vazio ou calculado não resolvido dá `RESULTS_INCOMPLETE` | U, I |
 | RN-ITEM-04 | Conferência independente | Com `require_independent_review = true`, a mesma pessoa que digitou não pode revisar; sem a flag, assina e o laudo registra `independent_review = false` | U, I |
 | RN-ITEM-05 | Devolução | AGUARDANDO_LIBERACAO → EM_ANALISE exige motivo e destrava a edição | I |
-| RN-ITEM-06 | Concorrência | Duas liberações simultâneas do mesmo item: exatamente uma sucede e a outra dá 409 (`FOR UPDATE`) | I |
+| RN-ITEM-06 | Concorrência | Duas transições simultâneas do mesmo item (submissão na Fase 4, liberação na Fase 5): exatamente uma sucede e a outra dá 409 (`FOR UPDATE`) | I |
 | RN-ITEM-07 | Prazo | `due_at` = recebimento + `turnaround_hours` (÷ `urgent_factor` se urgente); item vencido aparece na fila de atrasados | U, I |
 | RN-SMP-01 | Geração de amostra | Recebimento gera `sample_code` no formato `{UNIDADE}-{AAMMDD}-{seq}` sequencial por unidade e dia, e `qr_payload` único global | U, I |
 | RN-SMP-02 | QR | QR gerado com ECC Q; decodificar a imagem devolve exatamente o `qr_payload` | I |

@@ -57,6 +57,13 @@
       "when": 1797510213752,
       "tag": "0007_convites_de_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797529217180,
+      "tag": "0008_bancada_de_resultados",
+      "breakpoints": true
     }
   ]
 }

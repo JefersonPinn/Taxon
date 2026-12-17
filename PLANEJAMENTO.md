@@ -811,6 +811,14 @@ REST com prefixo `/api/v1`. Regras gerais:
   - No balcão, a validação implícita fica na própria linha de auditoria do recebimento (`implicitValidation`) e preenche `validated_by`/`validated_at`.
   - Ler a guia (`/requisitions/:token`) e a amostra pelo QR exige `order.read`; imprimir a etiqueta exige `sample.receive`. A chegada na outra unidade vale no escopo da unidade de destino.
   - Rejeição com motivo `OUTRO` exige a descrição.
+- Bancada de resultados:
+  - `PUT /order-items/:id/results` recebe um lote: só os analitos enviados mudam, `null` ou valor em branco apaga, e calculado não é enviado (sai da fórmula). Qualitativo aceita só uma opção cadastrada.
+  - O snapshot (faixa, analito e paciente) é gravado quando o valor é digitado e só é refeito na submissão, se a faixa mudou (RN-RANGE-11).
+  - O primeiro resultado digitado leva as amostras RECEBIDAS do item a EM_PROCESSAMENTO. Isso não gera evento de custódia, porque não há tipo para o início do processamento.
+  - A conferência (`POST /order-items/:id/review`, `result.review`) exige resultados completos e alguém que não digitou nenhum valor atual. Qualquer correção depois dela a desfaz.
+  - A exigência de conferência independente (D10) fica em `tenants.settings.requireIndependentReview`, com padrão falso. A tela de configuração entra na Fase 7.
+  - A devolução usa `report.sign` e, portanto, também exige credencial, MFA e step-up.
+  - `exam_analytes.is_required` ainda não aparece no cadastro de exames: todo analito é obrigatório até a tela de exames ganhar o campo.
 - O vet solicitante (D6) é um usuário da clínica com acesso à filial do pedido (perfil com escopo na clínica ou na filial) e credencial CRMV cadastrada e ativa. A verificação da credencial só é exigida para assinar laudo. Vet sem conta no sistema precisa ser convidado antes de constar como solicitante.
 - A idade congelada no resultado é calculada pela data de coleta da amostra válida mais recente do item; na recoleta, a da nova amostra.
 - Paciente e tutor não mudam de clínica; o tutor do paciente é sempre da mesma clínica. Espécie, sexo, tutor e os demais campos do paciente podem ser corrigidos. A data de nascimento não pode estar no futuro (no fuso do laboratório); o microchip é guardado sem espaços, em maiúsculas, com até 20 caracteres.

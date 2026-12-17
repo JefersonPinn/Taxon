@@ -7,10 +7,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module.js';
 import { MUTATION_METADATA, type MutationSpec } from '../../src/core/audit/mutation.decorator.js';
 import { AccessTokenService } from '../../src/core/auth/access-token.service.js';
+import { StepUpTokenService } from '../../src/core/auth/step-up-token.service.js';
 import { APP_CONFIG } from '../../src/core/config/config.js';
+import { SecretCipher } from '../../src/core/crypto/secret-cipher.js';
 import { syncPermissions } from '../../src/core/db/seed/sync-permissions.js';
 import { MutationFixtureModule } from '../fixtures/mutations/mutation-fixture.module.js';
-import { testAppConfig } from '../support/app/test-config.js';
+import { TEST_MFA_ENCRYPTION_KEY, testAppConfig } from '../support/app/test-config.js';
 import { DbFixtures } from '../support/db/fixtures.js';
 import { createTestDatabase, type TestDatabase } from '../support/db/test-database.js';
 
@@ -43,6 +45,36 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
     return await app
       .get(AccessTokenService)
       .issue({ userId: rows[0]?.user_id ?? '', tenantId: tenant, membershipId });
+  }
+
+  /** Como `tokenCom`, com credencial verificada, MFA e step-up (requisitos de `report.sign`). */
+  async function assinanteCom(
+    tenant: string,
+    permissoes: readonly string[],
+  ): Promise<{ token: string; stepUp: string }> {
+    const membershipId = await f.membership(tenant);
+    const { rows } = await db.owner.query<{ user_id: string }>(
+      'SELECT user_id FROM memberships WHERE id = $1',
+      [membershipId],
+    );
+    const userId = rows[0]?.user_id ?? '';
+    const perfil = await f.accessProfile(tenant, 'LAB');
+    for (const code of permissoes) {
+      await f.grantPermission(tenant, perfil, code);
+    }
+    await f.assignProfile(tenant, membershipId, perfil, { scope_type: 'TENANT' });
+    await f.credential(tenant, userId);
+    await db.owner.query('UPDATE users SET mfa_enabled = true, mfa_secret_enc = $2 WHERE id = $1', [
+      userId,
+      new SecretCipher(TEST_MFA_ENCRYPTION_KEY).encrypt(
+        Buffer.from('segredo', 'utf8'),
+        `user:${userId}`,
+      ),
+    ]);
+    return {
+      token: await app.get(AccessTokenService).issue({ userId, tenantId: tenant, membershipId }),
+      stepUp: await app.get(StepUpTokenService).issue({ userId, membershipId }),
+    };
   }
 
   /** Usuário com vínculo no tenant (credenciais só aparecem para membros). */
@@ -428,6 +460,46 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
       const resposta = await request(app.getHttpServer())
         .post(`/samples/${sample}/discard`)
         .set('Authorization', `Bearer ${await tokenCom(tenant, ['sample.transfer'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    EnterResultsUseCase: async () => {
+      const { tenant, item, exam, analyte } = await f.sampleScenario();
+      await db.owner.query(
+        'INSERT INTO exam_analytes (tenant_id, exam_id, analyte_id, display_order) VALUES ($1, $2, $3, 1)',
+        [tenant, exam, analyte],
+      );
+      const resposta = await request(app.getHttpServer())
+        .put(`/order-items/${item}/results`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['result.enter'])}`)
+        .send({ results: [{ analyteId: analyte, value: '7' }] });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ReviewResultsUseCase: async () => {
+      const { tenant, item } = await f.sampleScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/order-items/${item}/review`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['result.review'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    SubmitResultsUseCase: async () => {
+      const { tenant, item } = await f.sampleScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/order-items/${item}/submit`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['result.submit'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ReturnItemUseCase: async () => {
+      const { tenant, item } = await f.sampleScenario();
+      await db.owner.query(
+        `UPDATE exam_order_items SET status = 'AGUARDANDO_LIBERACAO' WHERE id = $1`,
+        [item],
+      );
+      const { token, stepUp } = await assinanteCom(tenant, ['report.sign']);
+      const resposta = await request(app.getHttpServer())
+        .post(`/order-items/${item}/return`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('X-Step-Up-Token', stepUp)
+        .send({ reason: 'Rever valores' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
     CreateSpeciesUseCase: async () => {

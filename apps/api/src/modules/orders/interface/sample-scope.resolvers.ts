@@ -106,6 +106,21 @@ export class ReceiveSamplesScopeResolver extends TenantLookup implements Resourc
   }
 }
 
+/** Exame do pedido: escopo do pedido dono do item. */
+@Injectable()
+export class OrderItemScopeResolver extends TenantLookup implements ResourceResolver {
+  async resolve(request: AuthenticatedRequest): Promise<ResourceScope> {
+    return doPedido(
+      await this.one<PedidoRow>(
+        request,
+        `SELECT o.origin_lab_unit_id, o.processing_lab_unit_id, o.clinic_id, o.clinic_branch_id
+           FROM exam_order_items i JOIN exam_orders o ON o.id = i.order_id WHERE i.id = $1`,
+        [this.uuid(request.params.id)],
+      ),
+    );
+  }
+}
+
 /** Amostra pelo id: unidade onde ela está agora. */
 @Injectable()
 export class SampleScopeResolver extends TenantLookup implements ResourceResolver {

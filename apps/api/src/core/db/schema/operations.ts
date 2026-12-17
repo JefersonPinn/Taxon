@@ -117,6 +117,8 @@ export const examOrderItems = pgTable(
     dueAt: timestamp({ withTimezone: true }),
     submittedBy: uuid().references(() => users.id),
     submittedAt: timestamp({ withTimezone: true }),
+    reviewedBy: uuid().references(() => users.id),
+    reviewedAt: timestamp({ withTimezone: true }),
     releasedAt: timestamp({ withTimezone: true }),
     cancelReason: text(),
     createdAt: createdAt(),
@@ -286,6 +288,7 @@ export const examResults = pgTable(
     referenceTextSnapshot: text(),
     patientAgeMonthsSnapshot: integer(),
     patientSexSnapshot: text(),
+    patientAgeIsEstimatedSnapshot: boolean().notNull().default(false),
     speciesSnapshot: text().notNull(),
     enteredBy: uuid()
       .notNull()
