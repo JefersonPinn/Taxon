@@ -4,6 +4,16 @@ import { CoreModule } from './core/core.module.js';
 import { HealthModule } from './core/health/health.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { OrganizationModule } from './modules/organization/organization.module.js';
 
-@Module({ imports: [CoreModule, AuthModule, HealthModule, IdentityModule, CatalogModule] })
+@Module({
+  imports: [
+    CoreModule,
+    AuthModule,
+    HealthModule,
+    IdentityModule,
+    OrganizationModule,
+    CatalogModule,
+  ],
+})
 export class AppModule {}
