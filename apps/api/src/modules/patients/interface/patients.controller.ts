@@ -29,10 +29,7 @@ import { UpdatePatientUseCase } from '../application/update-patient.use-case.js'
 /** Id malformado responde como inexistente: 404, sem diferenciar. */
 const uuid = () => new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
-/**
- * Rotas do lab; as do portal da clínica (`clinic.patient.*`) e o histórico
- * (`/patients/:id/history`) vêm na Fase 4.
- */
+/** Rotas do lab; as do portal ficam em `/clinic/patients` e o histórico em `/patients/:id/history`. */
 @Controller('patients')
 export class PatientsController {
   constructor(

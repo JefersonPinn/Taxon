@@ -5,6 +5,7 @@ import { SecretCipher } from '../crypto/secret-cipher.js';
 import { CLOCK, type Clock } from '../time/clock.js';
 import { AccessTokenService } from './access-token.service.js';
 import { AuthGuard } from './auth.guard.js';
+import { ClinicPortalAccess } from './clinic-portal.js';
 import { PasswordHasher } from './password-hasher.js';
 import { PermissionRequirementsGuard } from './permission-requirements.guard.js';
 import { ProfessionalCredentialsRepository } from './professional-credentials.repository.js';
@@ -52,6 +53,7 @@ import { Totp } from './totp.js';
     SessionGrantsRepository,
     ProfessionalCredentialsRepository,
     SupportSessionRepository,
+    ClinicPortalAccess,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
     { provide: APP_GUARD, useClass: PermissionRequirementsGuard },
@@ -64,6 +66,7 @@ import { Totp } from './totp.js';
     SecretCipher,
     PasswordHasher,
     Totp,
+    ClinicPortalAccess,
   ],
 })
 export class AuthModule {}

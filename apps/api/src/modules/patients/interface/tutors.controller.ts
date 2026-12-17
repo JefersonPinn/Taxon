@@ -29,7 +29,7 @@ import { UpdateTutorUseCase } from '../application/update-tutor.use-case.js';
 /** Id malformado responde como inexistente: 404, sem diferenciar. */
 const uuid = () => new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 
-/** Rotas do lab; as do portal da clínica (`clinic.patient.*`) vêm na Fase 4. */
+/** Rotas do lab; as do portal da clínica ficam em `/clinic/tutors`. */
 @Controller('tutors')
 export class TutorsController {
   constructor(
