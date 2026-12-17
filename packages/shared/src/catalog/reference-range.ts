@@ -56,12 +56,19 @@ export const createReferenceRangeRequestSchema = z
   .refine(
     ({ minAgeMonths: min, maxAgeMonths: max }) =>
       typeof min !== 'number' || typeof max !== 'number' || min < max,
+    { path: ['maxAgeMonths'], error: 'A idade máxima deve ser maior que a mínima.' },
   )
-  .refine(limitesEmOrdem)
-  .refine((f) =>
-    [f.criticalMin, f.optimalMin, f.optimalMax, f.criticalMax, f.referenceText].some(
-      (v) => typeof v === 'string',
-    ),
+  .refine(limitesEmOrdem, {
+    path: ['criticalMin'],
+    error:
+      'Os limites devem crescer: crítico mínimo ≤ ótimo mínimo ≤ ótimo máximo ≤ crítico máximo, com críticos diferentes.',
+  })
+  .refine(
+    (f) =>
+      [f.criticalMin, f.optimalMin, f.optimalMax, f.criticalMax, f.referenceText].some(
+        (v) => typeof v === 'string',
+      ),
+    { path: ['referenceText'], error: 'Informe ao menos um limite ou o texto de referência.' },
   );
 export type CreateReferenceRangeRequest = z.infer<typeof createReferenceRangeRequestSchema>;
 
