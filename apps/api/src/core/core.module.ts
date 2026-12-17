@@ -21,6 +21,7 @@ import { UnitOfWork } from './db/unit-of-work.js';
 import { ProblemDetailsFilter } from './errors/problem-details.filter.js';
 import { ID_GENERATOR, UuidV7Generator } from './ids/id-generator.js';
 import { CLOCK, SystemClock } from './time/clock.js';
+import { StateMachineService } from './workflow/state-machine.service.js';
 
 /** Infraestrutura compartilhada por todos os módulos: config, portas de tempo/ids/tokens e banco. */
 @Global()
@@ -46,6 +47,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
     UnitOfWork,
     AuditService,
     Outbox,
+    StateMachineService,
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
   exports: [
@@ -60,6 +62,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
     PersonalDataKeys,
     AuditService,
     Outbox,
+    StateMachineService,
   ],
 })
 export class CoreModule implements NestModule, OnApplicationShutdown {

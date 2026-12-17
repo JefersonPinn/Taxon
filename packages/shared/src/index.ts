@@ -26,6 +26,7 @@ export * from './organization/cnpj.js';
 export * from './organization/contact.js';
 export * from './organization/lab-unit.js';
 export * from './patients/patient.js';
+export * from './orders/order.js';
 export * from './pagination.js';
 export * from './formula/parse-formula.js';
 export * from './formula/evaluate-formula.js';

@@ -6,6 +6,7 @@ import { AccessModule } from './modules/access/access.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { OrganizationModule } from './modules/organization/organization.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
 import { PatientsModule } from './modules/patients/patients.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 
@@ -17,6 +18,7 @@ import { PricingModule } from './modules/pricing/pricing.module.js';
     IdentityModule,
     OrganizationModule,
     PatientsModule,
+    OrdersModule,
     PricingModule,
     AccessModule,
     CatalogModule,
