@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Injectable } from '@nestjs/common';
-import type { PermissionCode, ProfileId, ScopeGrant } from '@taxon/shared';
+import type { PermissionCode, ProfileGrant, ProfileId, ScopeGrant } from '@taxon/shared';
 
 export interface RequestActor {
   readonly userId: string;
@@ -8,6 +8,8 @@ export interface RequestActor {
   /** `null` no acesso de suporte (RN-IDN-06), identificado pela concessão. */
   readonly membershipId: string | null;
   readonly supportGrantId?: string;
+  /** Perfis com escopo do ator: as transições conferem permissões além da do endpoint. */
+  readonly grants?: readonly ProfileGrant[];
 }
 
 /** O que o PermissionGuard decidiu: base da atribuição na auditoria (PLANEJAMENTO §6.5). */

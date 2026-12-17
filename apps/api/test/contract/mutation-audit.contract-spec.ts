@@ -325,6 +325,52 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ name: 'Rex' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateOrderUseCase: async () => {
+      const tenant = await f.tenant();
+      const clinica = await f.clinic(tenant);
+      const filial = await f.branch(tenant, clinica);
+      const vinculoVet = await f.membership(tenant, 'CLINIC');
+      const perfilVet = await f.accessProfile(tenant, 'CLINIC');
+      await f.assignProfile(tenant, vinculoVet, perfilVet, {
+        scope_type: 'CLINIC',
+        clinic_id: clinica,
+      });
+      const { rows } = await db.owner.query<{ user_id: string }>(
+        'SELECT user_id FROM memberships WHERE id = $1',
+        [vinculoVet],
+      );
+      const vet = rows[0]?.user_id ?? '';
+      await f.credential(tenant, vet, { status: 'PENDENTE' });
+      const exame = await f.exam(tenant);
+      await f.priceTableItem(tenant, await f.priceTable(tenant, { is_default: true }), exame);
+      const resposta = await request(app.getHttpServer())
+        .post('/orders')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['order.create'])}`)
+        .send({
+          clinicId: clinica,
+          clinicBranchId: filial,
+          patientId: await f.patient(tenant, clinica, await f.species(tenant)),
+          requestingVetUserId: vet,
+          processingLabUnitId: await f.labUnit(tenant),
+          examIds: [exame],
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ValidateOrderUseCase: async () => {
+      const { tenant, order } = await f.orderScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/orders/${order}/validate`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['order.validate'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CancelOrderUseCase: async () => {
+      const { tenant, order } = await f.orderScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/orders/${order}/cancel`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['order.cancel'])}`)
+        .send({ reason: 'Clínica desistiu' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())
