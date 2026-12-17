@@ -9,6 +9,7 @@ import {
 import { APP_FILTER } from '@nestjs/core';
 import pg from 'pg';
 import { AuditService } from './audit/audit.service.js';
+import { Outbox } from './outbox/outbox.js';
 import { APP_CONFIG, loadConfig, type AppConfig } from './config/config.js';
 import { RequestContextMiddleware } from './context/request-context.middleware.js';
 import { RequestContext } from './context/request-context.js';
@@ -36,6 +37,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
     RequestContext,
     UnitOfWork,
     AuditService,
+    Outbox,
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
   exports: [
@@ -48,6 +50,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
     RequestContext,
     UnitOfWork,
     AuditService,
+    Outbox,
   ],
 })
 export class CoreModule implements NestModule, OnApplicationShutdown {

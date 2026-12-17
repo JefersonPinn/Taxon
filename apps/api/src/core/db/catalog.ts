@@ -17,6 +17,7 @@ export const PLATFORM_TABLES = [
 export const TENANT_TABLES = [
   'support_access_grants',
   'memberships',
+  'user_invitations',
   'lab_units',
   'access_profiles',
   'access_profile_permissions',

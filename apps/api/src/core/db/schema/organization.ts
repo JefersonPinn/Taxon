@@ -15,6 +15,7 @@ import {
   check,
   date,
   foreignKey,
+  index,
   jsonb,
   pgTable,
   primaryKey,
@@ -23,7 +24,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { createdAt, inList, tenantIsolation, updatedAt } from './_shared.js';
+import { citext, createdAt, inList, tenantIsolation, updatedAt } from './_shared.js';
 import { tenantColumn } from './_tenant.js';
 import { priceTables } from './catalog.js';
 import { permissions, users } from './platform.js';
@@ -93,6 +94,45 @@ export const memberships = pgTable(
     unique('memberships_user_uq').on(t.tenantId, t.userId),
     check('memberships_member_type_ck', inList(t.memberType, MEMBER_TYPES)),
     check('memberships_status_ck', inList(t.status, RECORD_STATUSES)),
+    tenantIsolation(),
+  ],
+);
+
+/**
+ * Convites de usuário (PLANEJAMENTO §6.1). O token só existe como hash, único na plataforma,
+ * porque o aceite chega sem tenant no contexto. Validade e status vêm do relógio do banco.
+ */
+export const userInvitations = pgTable(
+  'user_invitations',
+  {
+    tenantId: tenantColumn(),
+    id: uuid().notNull(),
+    email: citext().notNull(),
+    memberType: text().notNull(),
+    profiles: jsonb().notNull().default([]),
+    tokenHash: char({ length: 64 }).notNull().unique('user_invitations_token_uq'),
+    invitedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp({ withTimezone: true })
+      .notNull()
+      .default(sql`now() + interval '7 days'`),
+    acceptedAt: timestamp({ withTimezone: true }),
+    acceptedBy: uuid().references(() => users.id),
+    revokedAt: timestamp({ withTimezone: true }),
+    revokedBy: uuid().references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.tenantId, t.id] }),
+    index('user_invitations_email_idx').on(t.tenantId, t.email),
+    check('user_invitations_member_type_ck', inList(t.memberType, MEMBER_TYPES)),
+    check('user_invitations_token_hash_ck', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check(
+      'user_invitations_outcome_ck',
+      sql`(${t.acceptedAt} IS NULL OR ${t.revokedAt} IS NULL)
+      AND (${t.acceptedAt} IS NULL) = (${t.acceptedBy} IS NULL)`,
+    ),
     tenantIsolation(),
   ],
 );

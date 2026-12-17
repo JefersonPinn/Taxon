@@ -86,6 +86,30 @@ export class AuditService {
     });
   }
 
+  /**
+   * Aceite de convite (RN-IDN-08): quem aceita ainda não tem permissão no laboratório, e o
+   * que autoriza a mutação é o próprio convite. Exige no contexto o ator já com o vínculo novo.
+   */
+  async recordInvitationAcceptance(
+    tx: Transaction,
+    invitationId: string,
+    newData: Record<string, unknown>,
+  ): Promise<void> {
+    const ctx = this.context.current();
+    const actor = ctx?.actor;
+    if (ctx === undefined || actor === undefined) {
+      throw new Error('aceite de convite sem ator no contexto');
+    }
+    await this.inserir(tx, ctx, actor, {
+      entity: 'user_invitation',
+      action: 'ACCEPT',
+      permission: null,
+      authorization: undefined,
+      scope: [{ type: 'INVITATION', invitationId }],
+      details: { entityId: invitationId, newData },
+    });
+  }
+
   private async inserir(
     tx: Transaction,
     ctx: RequestContextStore,
@@ -95,15 +119,19 @@ export class AuditService {
       action: string;
       permission: string | null;
       authorization: RequestAuthorization | undefined;
+      /** Atribuição que não vem de perfil (ex.: o convite); sobrepõe a da autorização. */
+      scope?: readonly Record<string, unknown>[];
       details: AuditDetails;
     },
   ): Promise<void> {
     const { details } = linha;
     // Suporte não tem perfil: a atribuição é a concessão (PLANEJAMENTO §6.2).
     const [perfis, escopo] =
-      actor.supportGrantId === undefined
-        ? [linha.authorization?.grantingProfiles ?? [], linha.authorization?.scopesUsed ?? null]
-        : [[], [{ type: 'SUPPORT_GRANT', supportGrantId: actor.supportGrantId }]];
+      actor.supportGrantId !== undefined
+        ? [[], [{ type: 'SUPPORT_GRANT', supportGrantId: actor.supportGrantId }]]
+        : linha.scope !== undefined
+          ? [[], linha.scope]
+          : [linha.authorization?.grantingProfiles ?? [], linha.authorization?.scopesUsed ?? null];
     await tx.query(INSERIR, [
       actor.tenantId,
       this.ids.next(),

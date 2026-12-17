@@ -74,6 +74,55 @@ export class ProfileInactiveError extends DomainError {
   }
 }
 
+/** Token desconhecido ou de laboratório inativo: a mesma resposta. */
+export class InvitationNotFoundError extends DomainError {
+  constructor() {
+    super('INVITATION_NOT_FOUND', 'NOT_FOUND', 'Convite não encontrado.');
+  }
+}
+
+export class InvitationNotPendingError extends DomainError {
+  constructor() {
+    super('INVITATION_NOT_PENDING', 'CONFLICT', 'O convite já foi aceito, revogado ou expirou.');
+  }
+}
+
+export class InvitationPendingError extends DomainError {
+  constructor() {
+    super('INVITATION_PENDING', 'CONFLICT', 'Já existe um convite pendente para esse e-mail.');
+  }
+}
+
+export class AlreadyMemberError extends DomainError {
+  constructor() {
+    super('ALREADY_MEMBER', 'CONFLICT', 'Esse e-mail já pertence a um usuário do laboratório.');
+  }
+}
+
+/** Quem já tem conta aceita logado (`accept-as-member`), sem criar outra senha. */
+export class AccountExistsError extends DomainError {
+  constructor() {
+    super(
+      'ACCOUNT_EXISTS',
+      'CONFLICT',
+      'Esse e-mail já tem conta. Entre com ela para aceitar o convite.',
+    );
+  }
+}
+
+export class InvitationEmailMismatchError extends DomainError {
+  constructor() {
+    super('INVITATION_EMAIL_MISMATCH', 'FORBIDDEN', 'O convite foi enviado para outro e-mail.');
+  }
+}
+
+/** Ninguém desativa nem reativa o próprio vínculo. */
+export class OwnMembershipLockedError extends DomainError {
+  constructor() {
+    super('OWN_MEMBERSHIP_LOCKED', 'FORBIDDEN', 'Você não pode alterar o próprio vínculo.');
+  }
+}
+
 export class ProfileAlreadyAssignedError extends DomainError {
   constructor() {
     super('PROFILE_ALREADY_ASSIGNED', 'CONFLICT', 'O vínculo já tem esse perfil nesse escopo.');
