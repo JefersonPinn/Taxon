@@ -804,6 +804,13 @@ REST com prefixo `/api/v1`. Regras gerais:
 - Tutores e pacientes, pelas rotas do lab, usam `patient.read` (leitura) e `patient.write` (cadastro e edição), e o lab precisa indicar a clínica (422 sem ela). As rotas do portal da clínica (`clinic.patient.*`, clínica deduzida do escopo) e o histórico do paciente entram na Fase 4.
 - Quem abre o pedido escolhe a unidade de processamento; com uma unidade só, ela é preenchida sozinha. A unidade de origem começa igual à de processamento e passa a ser a unidade que recebe a primeira amostra.
 - Pedidos pelo lab: o pedido vale nas unidades de origem e de processamento, na clínica e na filial (escopo das permissões). Quem só tem `order.read` numa unidade lista filtrando por ela (`?labUnitId=`); sem o filtro, a listagem é do tenant inteiro. A guia de requisição é gerada na hora a partir do pedido validado e não cancelado; não fica guardada.
+- Recebimento:
+  - O tubo só atende exames do próprio pedido cujo tipo de amostra seja o do tubo. O exame precisa estar PENDENTE, AGUARDANDO_RECOLETA ou EM_ANALISE; no último caso o tubo é só mais uma amostra e o status não muda.
+  - O código da amostra tem a sequência com no mínimo 4 dígitos. O dia é o do fuso do laboratório.
+  - O prazo (`due_at`) conta do primeiro recebimento do exame: `turnaround_hours`, dividido por `urgent_factor` quando o pedido é URGENTE. A recoleta não reinicia o prazo.
+  - No balcão, a validação implícita fica na própria linha de auditoria do recebimento (`implicitValidation`) e preenche `validated_by`/`validated_at`.
+  - Ler a guia (`/requisitions/:token`) e a amostra pelo QR exige `order.read`; imprimir a etiqueta exige `sample.receive`. A chegada na outra unidade vale no escopo da unidade de destino.
+  - Rejeição com motivo `OUTRO` exige a descrição.
 - O vet solicitante (D6) é um usuário da clínica com acesso à filial do pedido (perfil com escopo na clínica ou na filial) e credencial CRMV cadastrada e ativa. A verificação da credencial só é exigida para assinar laudo. Vet sem conta no sistema precisa ser convidado antes de constar como solicitante.
 - A idade congelada no resultado é calculada pela data de coleta da amostra válida mais recente do item; na recoleta, a da nova amostra.
 - Paciente e tutor não mudam de clínica; o tutor do paciente é sempre da mesma clínica. Espécie, sexo, tutor e os demais campos do paciente podem ser corrigidos. A data de nascimento não pode estar no futuro (no fuso do laboratório); o microchip é guardado sem espaços, em maiúsculas, com até 20 caracteres.

@@ -180,7 +180,7 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-SMP-04 | Uma amostra para vários exames | Amostra vinculada a 3 itens leva os 3 para EM_ANALISE | I |
 | RN-SMP-05 | Rejeição | Motivo padronizado é obrigatório; itens sem outra amostra válida vão para AGUARDANDO_RECOLETA; evento `SampleRejected` | U, I |
 | RN-SMP-06 | Custódia | Cada mudança de amostra gera `sample_custody_events`; transferência registra origem e destino; a tabela é append-only | I |
-| RN-SMP-07 | Coleta declarada | `collected_at` informado não pode ser futuro nem posterior ao recebimento; `received_at` vem do servidor e ignora o valor enviado | U, I |
+| RN-SMP-07 | Coleta declarada | `collected_at` informado não pode ser futuro nem posterior ao recebimento; `received_at` vem do servidor, e o corpo que tenta enviá-lo é recusado | U, I |
 
 ### 4.6 Resultados, laudo e assinatura (RES, REP, SIG)
 | ID | Regra | Casos de teste | Nível |

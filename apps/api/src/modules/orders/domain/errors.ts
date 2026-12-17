@@ -66,3 +66,43 @@ export class RequisitionNotAvailableError extends DomainError {
     );
   }
 }
+
+export class SampleNotFoundError extends DomainError {
+  constructor() {
+    super('SAMPLE_NOT_FOUND', 'NOT_FOUND', 'Amostra não encontrada.');
+  }
+}
+
+/** O exame do tubo precisa ser deste pedido e estar aguardando amostra ou em análise. */
+export class SampleItemInvalidError extends DomainError {
+  constructor() {
+    super(
+      'SAMPLE_ITEM_INVALID',
+      'INVALID',
+      'Um dos exames não é deste pedido ou não aceita amostra agora.',
+    );
+  }
+}
+
+export class SampleTypeMismatchError extends DomainError {
+  constructor() {
+    super(
+      'SAMPLE_TYPE_MISMATCH',
+      'INVALID',
+      'O tipo de amostra do tubo não é o dos exames informados.',
+    );
+  }
+}
+
+/** A coleta é declarada pela clínica e não pode estar depois do recebimento (RN-SMP-07). */
+export class CollectedAtFutureError extends DomainError {
+  constructor() {
+    super('COLLECTED_AT_FUTURE', 'INVALID', 'A data da coleta não pode estar no futuro.');
+  }
+}
+
+export class SampleTransferSameUnitError extends DomainError {
+  constructor() {
+    super('SAMPLE_TRANSFER_SAME_UNIT', 'INVALID', 'A amostra já está nesta unidade.');
+  }
+}

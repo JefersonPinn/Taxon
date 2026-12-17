@@ -274,6 +274,32 @@ export class PgOrderRepository implements OrderRepository {
     ]);
   }
 
+  async markReceived(
+    tx: Transaction,
+    id: string,
+    originLabUnitId: string,
+    implicitValidatorId: string | null,
+  ): Promise<void> {
+    await tx.query(
+      `UPDATE exam_orders
+          SET status = 'EM_ANALISE', origin_lab_unit_id = $2,
+              validated_by = coalesce(validated_by, $3),
+              validated_at = CASE WHEN $3::uuid IS NULL THEN validated_at ELSE now() END,
+              updated_at = now()
+        WHERE id = $1`,
+      [id, originLabUnitId, implicitValidatorId],
+    );
+  }
+
+  async findByRequisition(tx: Transaction, token: string): Promise<OrderView | undefined> {
+    const { rows } = await tx.query<{ id: string }>(
+      'SELECT id FROM exam_orders WHERE requisition_token = $1',
+      [token],
+    );
+    const id = rows[0]?.id;
+    return id === undefined ? undefined : await this.find(tx, id);
+  }
+
   async cancelItems(tx: Transaction, itemIds: readonly string[], reason: string): Promise<void> {
     await tx.query(
       `UPDATE exam_order_items SET status = 'CANCELADO', cancel_reason = $2, updated_at = now()

@@ -227,6 +227,35 @@ export class DbFixtures {
     return { tenant, user, unit, clinic, branch, species, patient, analyte, exam, order, item };
   }
 
+  /** Pedido em análise com uma amostra RECEBIDA atendendo o item. */
+  async sampleScenario(tenantId?: string) {
+    const o = await this.orderScenario(tenantId);
+    await this.db.query(`UPDATE exam_orders SET status = 'EM_ANALISE' WHERE id = $1`, [o.order]);
+    await this.db.query(`UPDATE exam_order_items SET status = 'EM_ANALISE' WHERE id = $1`, [
+      o.item,
+    ]);
+    const { rows } = await this.db.query<{ sample_type_id: string }>(
+      'SELECT sample_type_id FROM exams WHERE id = $1',
+      [o.exam],
+    );
+    const n = this.next();
+    const sample = await this.insert('samples', {
+      tenant_id: o.tenant,
+      order_id: o.order,
+      sample_type_id: rows[0]?.sample_type_id,
+      sample_code: `S-${String(n)}`,
+      qr_payload: `TX1.${uuidv7()}`,
+      collected_at: '2026-01-01T00:00:00Z',
+      received_by: o.user,
+      current_lab_unit_id: o.unit,
+    });
+    await this.db.query(
+      'INSERT INTO sample_order_items (tenant_id, sample_id, order_item_id) VALUES ($1, $2, $3)',
+      [o.tenant, sample, o.item],
+    );
+    return { ...o, sample };
+  }
+
   async examResult(
     tenantId: string,
     itemId: string,

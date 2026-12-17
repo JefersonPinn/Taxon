@@ -69,6 +69,14 @@ export interface OrderRepository {
   markValidated(tx: Transaction, id: string, userId: string): Promise<void>;
   cancel(tx: Transaction, id: string, userId: string, reason: string): Promise<void>;
   updateStatus(tx: Transaction, id: string, status: OrderStatus): Promise<void>;
+  /** Primeira amostra: pedido em análise, origem na unidade que recebeu e, no balcão, validado. */
+  markReceived(
+    tx: Transaction,
+    id: string,
+    originLabUnitId: string,
+    implicitValidatorId: string | null,
+  ): Promise<void>;
+  findByRequisition(tx: Transaction, token: string): Promise<OrderView | undefined>;
   cancelItems(tx: Transaction, itemIds: readonly string[], reason: string): Promise<void>;
   find(tx: Transaction, id: string): Promise<OrderView | undefined>;
   list(tx: Transaction, query: OrderListQuery): Promise<Page<OrderView>>;
