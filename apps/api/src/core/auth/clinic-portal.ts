@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
+  assertNever,
   can,
   clinicAccess,
   type ClinicAccess,
@@ -7,6 +8,7 @@ import {
   type ClinicId,
   type PermissionCode,
   type ResourceScope,
+  type ScopeGrant,
 } from '@taxon/shared';
 import { z } from 'zod';
 import { TenantDatabase } from '../db/tenant-database.js';
@@ -86,6 +88,40 @@ export class ClinicPortalAccess {
       : { clinicId: clinica, clinicBranchId: filial as ClinicBranchId };
   }
 
+  /** Clínica da filial informada; filial inexistente no tenant (ou id inválido) dá `undefined`. */
+  async branchClinic(
+    request: AuthenticatedRequest,
+    branchId: unknown,
+  ): Promise<string | undefined> {
+    const valido = z.uuid().safeParse(branchId);
+    if (!valido.success) {
+      return undefined;
+    }
+    const { rows } = await this.db.run(request.auth.tenantId, (c) =>
+      c.query<{ clinic_id: string }>('SELECT clinic_id FROM clinic_branches WHERE id = $1', [
+        valido.data,
+      ]),
+    );
+    return rows[0]?.clinic_id;
+  }
+
+  /**
+   * RN-PAT-01: para quem tem a permissão em alguma clínica, recurso de outra clínica não existe
+   * (404, não 403). Sem a permissão em lugar nenhum, segue para o guard responder 403.
+   */
+  concealForeign(
+    request: AuthenticatedRequest,
+    permission: PermissionCode,
+    scope: ResourceScope,
+  ): ResourceScope {
+    const { clinicIds, clinicBranchIds } = this.access(request, permission);
+    const temEmAlgumaClinica = clinicIds.length + clinicBranchIds.length > 0;
+    if (temEmAlgumaClinica && !can(request.auth.grants, permission, scope)) {
+      throw new NotFoundException();
+    }
+    return scope;
+  }
+
   /** Clínica dona da linha `id` da tabela, visível no tenant (RLS) ou 404. */
   async ownerOf(
     request: AuthenticatedRequest,
@@ -117,15 +153,42 @@ export function clinicOwnedResolver(table: ClinicOwnedTable, permission: Permiss
 
     async resolve(request: AuthenticatedRequest): Promise<ResourceScope> {
       const dono = await this.portal.ownerOf(request, table, request.params.id);
-      const escopo = await this.portal.scopeOf(request, permission, dono);
-      const { clinicIds, clinicBranchIds } = this.portal.access(request, permission);
-      const temEmOutraClinica = clinicIds.length + clinicBranchIds.length > 0;
-      // RN-PAT-01: para a clínica, o cadastro de outra clínica não existe (404, não 403).
-      if (temEmOutraClinica && !can(request.auth.grants, permission, escopo)) {
-        throw new NotFoundException();
-      }
-      return escopo;
+      return this.portal.concealForeign(
+        request,
+        permission,
+        await this.portal.scopeOf(request, permission, dono),
+      );
     }
   }
   return ClinicOwnedResolver;
+}
+
+const recursoDo = (scope: ScopeGrant): ResourceScope => {
+  switch (scope.type) {
+    case 'TENANT':
+      return {};
+    case 'LAB_UNIT':
+      return { labUnitIds: [scope.labUnitId] };
+    case 'CLINIC':
+      return { clinicId: scope.clinicId };
+    case 'CLINIC_BRANCH':
+      return { clinicBranchId: scope.clinicBranchId };
+    default:
+      return assertNever(scope);
+  }
+};
+
+/**
+ * Listas que não pertencem a um recurso (listas de apoio, listagem do portal filtrada no SQL):
+ * basta ter a permissão em algum escopo.
+ */
+export function grantedAnywhereResolver(permission: PermissionCode) {
+  @Injectable()
+  class GrantedAnywhereResolver implements ResourceResolver {
+    resolve(request: AuthenticatedRequest): Promise<ResourceScope> {
+      const concessao = request.auth.grants.find((g) => g.permissions.includes(permission));
+      return Promise.resolve(concessao === undefined ? {} : recursoDo(concessao.scope));
+    }
+  }
+  return GrantedAnywhereResolver;
 }

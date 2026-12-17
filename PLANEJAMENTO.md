@@ -807,6 +807,12 @@ REST com prefixo `/api/v1`. Regras gerais:
   - A clínica sai do escopo do usuário. Com acesso a uma clínica só, ela é usada sozinha; com mais de uma, é preciso informá-la (422 sem ela), e clínica fora do escopo dá 403.
   - Paciente e tutor são da clínica: quem tem só uma filial alcança todos os pacientes e tutores da clínica dela.
   - Para quem tem a permissão em alguma clínica, paciente ou tutor de outra clínica responde 404, como se não existisse (RN-PAT-01). Sem a permissão em lugar nenhum, a resposta é 403.
+- Pedidos pelo portal (`/clinic/orders`):
+  - A clínica escolhe a filial e a unidade de processamento; a clínica do pedido sai da filial e não vem no corpo. Filial fora do escopo do usuário dá 403.
+  - A listagem traz só os pedidos das clínicas e filiais alcançadas pelo usuário; pedido de outra clínica responde 404, como paciente (RN-PAT-01). A guia de requisição também sai pelo portal.
+  - O cancelamento segue a máquina de estados: só antes do recebimento e com motivo; depois, a clínica recebe 403.
+  - Listas de apoio do portal (`clinic.order.create`): `/clinic/lab-units` (unidades ativas), `/clinic/branches` (filiais alcançadas), `/clinic/vets?clinicBranchId=` (vets aptos da filial) e `/clinic/exams?clinicBranchId=` (exames ativos com o preço vigente da tabela da clínica ou da padrão; exame sem preço não aparece).
+- Listas para o lab abrir pedido (`/order-options/...`): quem tem `order.create` em qualquer escopo lê id e nome de clínicas, filiais, unidades e vets aptos, sem precisar de `clinic.manage`.
 - Histórico do paciente (`/patients/:id/history` com `patient.read`; `/clinic/patients/:id/history` com `clinic.patient.read`): pedidos com o status de cada exame, do mais novo ao mais antigo, paginados por cursor. Pelo portal, entram só os pedidos das clínicas e filiais alcançadas pelo usuário. Laudos entram na Fase 5.
 - Quem abre o pedido escolhe a unidade de processamento; com uma unidade só, ela é preenchida sozinha. A unidade de origem começa igual à de processamento e passa a ser a unidade que recebe a primeira amostra.
 - Pedidos pelo lab: o pedido vale nas unidades de origem e de processamento, na clínica e na filial (escopo das permissões). Quem só tem `order.read` numa unidade lista filtrando por ela (`?labUnitId=`); sem o filtro, a listagem é do tenant inteiro. A guia de requisição é gerada na hora a partir do pedido validado e não cancelado; não fica guardada.

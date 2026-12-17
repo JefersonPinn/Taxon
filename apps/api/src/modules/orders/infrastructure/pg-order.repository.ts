@@ -74,7 +74,7 @@ const toView = (o: OrderRow, itens: readonly ItemRow[]): OrderView => ({
 });
 
 /** Preço vigente agora: aberto e já iniciado (PLANEJAMENTO §15, preços com vigência). */
-const VIGENTE = (alias: string) =>
+export const VIGENTE = (alias: string) =>
   `${alias}.valid_from <= now() AND (${alias}.valid_to IS NULL OR ${alias}.valid_to > now())`;
 
 @Injectable()
