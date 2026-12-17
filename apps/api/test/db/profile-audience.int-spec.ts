@@ -94,6 +94,50 @@ describe('[RN-PRM-05] audiência de perfil no banco', () => {
     });
   });
 
+  describe('tipo do vínculo', () => {
+    it('recusa perfil LAB em vínculo de clínica', async () => {
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const vinculo = await f.membership(tenant, 'CLINIC');
+
+      await expectDbError(
+        f.assignProfile(tenant, vinculo, perfil, { scope_type: 'TENANT' }),
+        MISMATCH,
+      );
+    });
+
+    it('recusa perfil CLINIC em vínculo do laboratório', async () => {
+      const clinica = await f.clinic(tenant);
+      const perfil = await f.accessProfile(tenant, 'CLINIC');
+      const vinculo = await f.membership(tenant, 'LAB');
+
+      await expectDbError(
+        f.assignProfile(tenant, vinculo, perfil, { scope_type: 'CLINIC', clinic_id: clinica }),
+        MISMATCH,
+      );
+    });
+
+    it('recusa mudar o tipo de um vínculo que já tem perfil', async () => {
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const vinculo = await f.membership(tenant, 'LAB');
+      await f.assignProfile(tenant, vinculo, perfil, { scope_type: 'TENANT' });
+
+      await expectDbError(
+        db.owner.query("UPDATE memberships SET member_type = 'CLINIC' WHERE id = $1", [vinculo]),
+        MISMATCH,
+      );
+    });
+
+    it('permite mudar o tipo de um vínculo ainda sem perfil', async () => {
+      const vinculo = await f.membership(tenant, 'LAB');
+
+      const { rowCount } = await db.owner.query(
+        "UPDATE memberships SET member_type = 'CLINIC' WHERE id = $1",
+        [vinculo],
+      );
+      expect(rowCount).toBe(1);
+    });
+  });
+
   describe('como papel da aplicação (com RLS)', () => {
     it('aceita permissão e atribuição compatíveis', async () => {
       const perfil = await f.accessProfile(tenant, 'LAB');

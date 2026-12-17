@@ -9,6 +9,7 @@ import {
   type ProfileId,
   type ScopeGrant,
 } from '@taxon/shared';
+import type pg from 'pg';
 import { z } from 'zod';
 import { TenantDatabase } from '../db/tenant-database.js';
 import type { MemberAccess } from './access-token.service.js';
@@ -72,6 +73,15 @@ function escopo(l: {
   }
 }
 
+/** Perfis ativos do vínculo, com permissões e escopo, no tenant do cliente (RLS). */
+export async function loadProfileGrants(
+  client: pg.PoolClient,
+  membershipId: string,
+): Promise<ProfileGrant[]> {
+  const { rows } = await client.query(PERFIS, [membershipId]);
+  return rows.map((r) => linhaSchema.parse(r));
+}
+
 /** O que a sessão representa agora: perfis do vínculo e se o usuário tem MFA. */
 export interface SessionSnapshot {
   readonly grants: readonly ProfileGrant[];
@@ -97,9 +107,8 @@ export class SessionGrantsRepository {
       if (sessao === undefined) {
         return null;
       }
-      const { rows } = await c.query(PERFIS, [subject.membershipId]);
       return {
-        grants: rows.map((r) => linhaSchema.parse(r)),
+        grants: await loadProfileGrants(c, subject.membershipId),
         mfaEnabled: sessao.mfa_enabled,
       };
     });

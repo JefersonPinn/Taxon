@@ -1,4 +1,5 @@
 import type { ScopeType } from '../domain/enums.js';
+import type { ProfileGrant } from './authorize.js';
 import { findPermission, type PermissionAudience, type PermissionCode } from './catalog.js';
 
 /**
@@ -17,6 +18,23 @@ export function audienceMismatches(
   permissions: readonly PermissionCode[],
 ): PermissionCode[] {
   return permissions.filter((code) => findPermission(code).audience !== audience);
+}
+
+/**
+ * Permissões que quem concede não pode conceder (RN-PRM-11): uma permissão LAB exige que ele a
+ * tenha com escopo TENANT; uma CLINIC exige `clinic.manage` com escopo TENANT, porque o
+ * laboratório administra os usuários das clínicas sem ter, ele mesmo, permissões de clínica.
+ */
+export function ungrantable(
+  granter: readonly ProfileGrant[],
+  permissions: readonly PermissionCode[],
+): PermissionCode[] {
+  const tidas = new Set(
+    granter.filter((p) => p.scope.type === 'TENANT').flatMap((p) => p.permissions),
+  );
+  return permissions.filter((code) =>
+    findPermission(code).audience === 'LAB' ? !tidas.has(code) : !tidas.has('clinic.manage'),
+  );
 }
 
 export function scopeAllowedForAudience(audience: PermissionAudience, scope: ScopeType): boolean {
