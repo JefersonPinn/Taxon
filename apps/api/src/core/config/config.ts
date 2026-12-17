@@ -9,7 +9,13 @@ function ehChaveEd25519(pem: string): boolean {
   }
 }
 
-const CHAVE_MFA_INVALIDA = 'deve ter 32 bytes em base64';
+const CHAVE_AES_INVALIDA = 'deve ter 32 bytes em base64';
+
+const chaveAes = () =>
+  z
+    .string({ error: CHAVE_AES_INVALIDA })
+    .regex(/^[A-Za-z0-9+/]{43}=$/, CHAVE_AES_INVALIDA)
+    .transform((valor) => Buffer.from(valor, 'base64'));
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -21,10 +27,8 @@ const envSchema = z.object({
     .string({ error: 'obrigatória' })
     .transform((valor) => valor.replaceAll('\\n', '\n'))
     .refine(ehChaveEd25519, 'deve ser uma chave privada Ed25519 em PEM'),
-  AUTH_MFA_ENCRYPTION_KEY: z
-    .string({ error: CHAVE_MFA_INVALIDA })
-    .regex(/^[A-Za-z0-9+/]{43}=$/, CHAVE_MFA_INVALIDA)
-    .transform((valor) => Buffer.from(valor, 'base64')),
+  AUTH_MFA_ENCRYPTION_KEY: chaveAes(),
+  KMS_LOCAL_MASTER_KEY: chaveAes(),
 });
 
 export interface AppConfig {
@@ -35,6 +39,11 @@ export interface AppConfig {
   readonly jwtPrivateKey: string;
   /** Chave AES-256 da plataforma que cifra o segredo TOTP dos usuários. */
   readonly mfaEncryptionKey: Buffer;
+  /**
+   * Chave mestra do KMS local (dev e teste), que embrulha a chave de dados de cada
+   * laboratório. Em produção, o KMS real substitui a porta (Fase 8).
+   */
+  readonly kmsLocalMasterKey: Buffer;
 }
 
 export const APP_CONFIG = Symbol('AppConfig');
@@ -58,5 +67,6 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     databaseUrl: d.DATABASE_URL,
     jwtPrivateKey: d.AUTH_JWT_PRIVATE_KEY,
     mfaEncryptionKey: d.AUTH_MFA_ENCRYPTION_KEY,
+    kmsLocalMasterKey: d.KMS_LOCAL_MASTER_KEY,
   };
 }

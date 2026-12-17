@@ -286,6 +286,45 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .set('Authorization', `Bearer ${token}`);
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateTutorUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/tutors')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['patient.write'])}`)
+        .send({ clinicId: await f.clinic(tenant), name: 'Ana', phone: '11987654321' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateTutorUseCase: async () => {
+      const tenant = await f.tenant();
+      const tutor = await f.tutor(tenant, await f.clinic(tenant));
+      const resposta = await request(app.getHttpServer())
+        .patch(`/tutors/${tutor}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['patient.write'])}`)
+        .send({ email: 'ana@exemplo.com' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreatePatientUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/patients')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['patient.write'])}`)
+        .send({
+          clinicId: await f.clinic(tenant),
+          name: 'Rex',
+          speciesId: await f.species(tenant),
+          sex: 'M',
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdatePatientUseCase: async () => {
+      const tenant = await f.tenant();
+      const paciente = await f.patient(tenant, await f.clinic(tenant), await f.species(tenant));
+      const resposta = await request(app.getHttpServer())
+        .patch(`/patients/${paciente}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['patient.write'])}`)
+        .send({ name: 'Rex' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())

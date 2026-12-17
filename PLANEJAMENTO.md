@@ -140,8 +140,8 @@ Decisões de UX propostas (padrões adotados):
 **Medidas no sistema**
 - **Minimização (art. 6º, III):** o tutor tem só nome e contato opcional, sem CPF. O QR **não carrega nenhum dado pessoal** (é um token opaco).
 - **Segregação:** os dados pessoais do tutor ficam numa tabela própria (`tutors`).
-- **Criptografia em campo:** os dados pessoais do tutor (`phone`, `email`) são cifrados com AES-256-GCM usando uma **chave por tenant** (envelope encryption).
-- **Auditoria × direito de eliminação:** `audit_logs.old_data/new_data` guardam **IDs e campos não pessoais**. Os dados pessoais aparecem só em forma cifrada com a chave do tenant.
+- **Criptografia em campo:** os dados pessoais do tutor (`phone`, `email`) são cifrados com AES-256-GCM em envelope: o KMS embrulha a **chave do tenant** (`tenants.data_key_enc`, criada no primeiro uso), que embrulha uma **chave por tutor** (`tutors.dek_enc`). Apagar a chave do tutor torna os dados dele ilegíveis sem afetar os demais (crypto-shredding). Em dev e teste, o KMS é local, com chave mestra da configuração; o KMS real entra no endurecimento (Fase 8). O nome do tutor fica em claro, para busca.
+- **Auditoria × direito de eliminação:** `audit_logs.old_data/new_data` guardam **IDs e campos não pessoais**. Os dados pessoais aparecem só em forma cifrada com a chave do tutor.
   - Quando a eliminação for exigível, encerrada a retenção legal (art. 16), aplica-se **crypto-shredding**: a chave correspondente é destruída e o histórico continua íntegro, porém ilegível nos campos pessoais. 🔎
 - **Registro das operações (art. 37):** `audit_logs` para escrita e `access_logs` para leitura e download de laudos.
 - **Segurança (art. 46):**
@@ -447,7 +447,7 @@ Convenções:
 ### 7.4 Pacientes
 | Tabela | Colunas principais | Notas |
 |---|---|---|
-| `tutors` | tenant_id, id, clinic_id, name, phone_enc?, email_enc?, notes | dados pessoais cifrados |
+| `tutors` | tenant_id, id, clinic_id, name, phone_enc?, email_enc?, dek_enc?, notes | dados pessoais cifrados |
 | `patients` | tenant_id, id, clinic_id, tutor_id?, name, species_id, breed, sex (`M`/`F`/`UNKNOWN`), neutered?, birth_date?, birth_date_is_estimated, microchip?, notes | FK (tenant_id, clinic_id) |
 
 ### 7.5 Operação
@@ -793,6 +793,8 @@ REST com prefixo `/api/v1`. Regras gerais:
 - A filial pertence à clínica da rota (`/clinics/:clinicId/branches`) e não muda de clínica; filial acessada por outra clínica responde 404. Filial sem modo de cabeçalho herda o da clínica (§10.4). Desativar a clínica não desativa as filiais. O logo entra com o cadastro de arquivos.
 - Tabelas de preço são lidas e escritas só com `price_table.manage` (sigilo comercial); quem abre pedido vê o preço pelo próprio pedido. Marcar uma tabela como padrão desmarca a anterior. A tabela própria da clínica é definida no cadastro da clínica (`priceTableId`; nula usa a padrão).
 - Preço novo (`POST /price-tables/:id/items`) encerra o vigente do mesmo exame e abre o novo no mesmo instante do banco, sem início retroativo, como nas faixas. Tirar o exame da tabela encerra a vigência (`/items/:itemId/close`), sem apagar. Preço é texto com 2 casas (`numeric(12,2)`); zero é permitido (cortesia).
+- Tutores e pacientes, pelas rotas do lab, usam `patient.read` (leitura) e `patient.write` (cadastro e edição), e o lab precisa indicar a clínica (422 sem ela). As rotas do portal da clínica (`clinic.patient.*`, clínica deduzida do escopo) e o histórico do paciente entram na Fase 4.
+- Paciente e tutor não mudam de clínica; o tutor do paciente é sempre da mesma clínica. Espécie, sexo, tutor e os demais campos do paciente podem ser corrigidos. A data de nascimento não pode estar no futuro (no fuso do laboratório); o microchip é guardado sem espaços, em maiúsculas, com até 20 caracteres.
 
 ```
 POST   /auth/login | /auth/mfa/verify | /auth/refresh | /auth/logout | /auth/switch-tenant | /auth/step-up
