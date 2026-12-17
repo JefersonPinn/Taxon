@@ -246,6 +246,46 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ reason: 'Registro cancelado no conselho regional' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreatePriceTableUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/price-tables')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['price_table.manage'])}`)
+        .send({ name: 'Balcão', isDefault: true });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdatePriceTableUseCase: async () => {
+      const tenant = await f.tenant();
+      const tabela = await f.priceTable(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/price-tables/${tabela}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['price_table.manage'])}`)
+        .send({ isDefault: true });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    SetPriceUseCase: async () => {
+      const tenant = await f.tenant();
+      const tabela = await f.priceTable(tenant);
+      const resposta = await request(app.getHttpServer())
+        .post(`/price-tables/${tabela}/items`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['price_table.manage'])}`)
+        .send({ examId: await f.exam(tenant), price: '25' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ClosePriceUseCase: async () => {
+      const tenant = await f.tenant();
+      const token = await tokenCom(tenant, ['price_table.manage']);
+      const tabela = await f.priceTable(tenant);
+      const criado = await request(app.getHttpServer())
+        .post(`/price-tables/${tabela}/items`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ examId: await f.exam(tenant), price: '25' });
+      const { id } = criado.body as { id: string };
+      const resposta = await request(app.getHttpServer())
+        .post(`/price-tables/${tabela}/items/${id}/close`)
+        .set('Authorization', `Bearer ${token}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())

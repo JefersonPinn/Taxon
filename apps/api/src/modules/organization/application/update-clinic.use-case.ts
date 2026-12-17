@@ -28,6 +28,8 @@ export class UpdateClinicUseCase {
         cnpj: changes.cnpj === undefined ? atual.cnpj : changes.cnpj,
         billingMode: changes.billingMode ?? atual.billingMode,
         defaultHeaderMode: changes.defaultHeaderMode ?? atual.defaultHeaderMode,
+        priceTableId:
+          changes.priceTableId === undefined ? atual.priceTableId : changes.priceTableId,
         isActive: changes.isActive ?? atual.isActive,
       });
       const campos = Object.keys(changes) as (keyof UpdateClinicRequest)[];

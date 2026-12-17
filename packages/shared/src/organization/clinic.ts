@@ -29,6 +29,8 @@ export const updateClinicRequestSchema = z
     cnpj: clinica.cnpj,
     billingMode: billingMode.optional(),
     defaultHeaderMode: headerMode.optional(),
+    /** Tabela própria da clínica; nula usa a padrão do laboratório (PLANEJAMENTO §2). */
+    priceTableId: z.uuid().nullable().optional(),
     isActive: z.boolean().optional(),
   })
   .refine(naoVazio);
@@ -41,6 +43,7 @@ export interface ClinicView {
   readonly cnpj: string | null;
   readonly billingMode: BillingMode;
   readonly defaultHeaderMode: HeaderMode;
+  readonly priceTableId: string | null;
   readonly isActive: boolean;
 }
 

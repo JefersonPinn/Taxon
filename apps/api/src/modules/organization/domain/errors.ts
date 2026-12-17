@@ -21,6 +21,13 @@ export class ClinicNotFoundError extends DomainError {
   }
 }
 
+/** Tabela de preço informada no corpo não existe no tenant. */
+export class ClinicPriceTableNotFoundError extends DomainError {
+  constructor() {
+    super('CLINIC_PRICE_TABLE_NOT_FOUND', 'INVALID', 'A tabela de preço informada não existe.');
+  }
+}
+
 /** Inexistente, de outro tenant ou de outra clínica que não a da rota. */
 export class ClinicBranchNotFoundError extends DomainError {
   constructor() {
