@@ -13,6 +13,8 @@ import { Outbox } from './outbox/outbox.js';
 import { APP_CONFIG, loadConfig, type AppConfig } from './config/config.js';
 import { RequestContextMiddleware } from './context/request-context.middleware.js';
 import { RequestContext } from './context/request-context.js';
+import { KMS, LocalKms } from './crypto/envelope.js';
+import { PersonalDataKeys } from './crypto/personal-data-keys.js';
 import { RandomTokenGenerator, TOKEN_GENERATOR } from './crypto/token-generator.js';
 import { DB_POOL, TenantDatabase } from './db/tenant-database.js';
 import { UnitOfWork } from './db/unit-of-work.js';
@@ -33,6 +35,12 @@ import { CLOCK, SystemClock } from './time/clock.js';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => new pg.Pool({ connectionString: config.databaseUrl }),
     },
+    {
+      provide: KMS,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new LocalKms(config.kmsLocalMasterKey),
+    },
+    PersonalDataKeys,
     TenantDatabase,
     RequestContext,
     UnitOfWork,
@@ -49,6 +57,7 @@ import { CLOCK, SystemClock } from './time/clock.js';
     TenantDatabase,
     RequestContext,
     UnitOfWork,
+    PersonalDataKeys,
     AuditService,
     Outbox,
   ],

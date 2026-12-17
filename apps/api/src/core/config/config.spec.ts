@@ -7,12 +7,14 @@ const pem = (tipo: 'ed25519' | 'x25519') =>
 
 const CHAVE = pem('ed25519');
 const CHAVE_MFA = randomBytes(32);
+const CHAVE_KMS = randomBytes(32);
 
 const ENV_VALIDO = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgres://taxon:senha@localhost:5432/taxon',
   AUTH_JWT_PRIVATE_KEY: CHAVE,
   AUTH_MFA_ENCRYPTION_KEY: CHAVE_MFA.toString('base64'),
+  KMS_LOCAL_MASTER_KEY: CHAVE_KMS.toString('base64'),
 };
 
 describe('loadConfig', () => {
@@ -25,6 +27,7 @@ describe('loadConfig', () => {
       databaseUrl: 'postgres://taxon:senha@localhost:5432/taxon',
       jwtPrivateKey: CHAVE,
       mfaEncryptionKey: CHAVE_MFA,
+      kmsLocalMasterKey: CHAVE_KMS,
     });
   });
 
@@ -35,6 +38,15 @@ describe('loadConfig', () => {
   ])('recusa chave de cifra do MFA %s, sem expor o valor', (_caso, valor) => {
     expect(() => loadConfig({ ...ENV_VALIDO, AUTH_MFA_ENCRYPTION_KEY: valor })).toThrow(
       /^Configuração inválida — AUTH_MFA_ENCRYPTION_KEY: deve ter 32 bytes em base64$/,
+    );
+  });
+
+  it.each([
+    ['ausente', undefined],
+    ['com tamanho errado', randomBytes(16).toString('base64')],
+  ])('recusa chave mestra do KMS local %s, sem expor o valor', (_caso, valor) => {
+    expect(() => loadConfig({ ...ENV_VALIDO, KMS_LOCAL_MASTER_KEY: valor })).toThrow(
+      /^Configuração inválida — KMS_LOCAL_MASTER_KEY: deve ter 32 bytes em base64$/,
     );
   });
 

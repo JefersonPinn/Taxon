@@ -8,6 +8,7 @@ export const TEST_JWT_PRIVATE_KEY = generateKeyPairSync('ed25519').privateKey.ex
   format: 'pem',
 });
 export const TEST_MFA_ENCRYPTION_KEY = randomBytes(32);
+export const TEST_KMS_MASTER_KEY = randomBytes(32);
 
 /** Config da API para testes, apontando para o banco do arquivo de teste. */
 export function testAppConfig(database = 'postgres'): AppConfig {
@@ -17,5 +18,6 @@ export function testAppConfig(database = 'postgres'): AppConfig {
     databaseUrl: urlForDatabase(testServerUrl(), database),
     jwtPrivateKey: TEST_JWT_PRIVATE_KEY,
     mfaEncryptionKey: TEST_MFA_ENCRYPTION_KEY,
+    kmsLocalMasterKey: TEST_KMS_MASTER_KEY,
   };
 }
