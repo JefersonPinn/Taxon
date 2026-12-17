@@ -1,5 +1,8 @@
 import type {
   AssignProfileRequest,
+  CredentialListQuery,
+  CredentialView,
+  StoredCredentialStatus,
   InvitationStatus,
   InvitationView,
   MemberType,
@@ -14,6 +17,41 @@ import type {
   ProfileView,
 } from '@taxon/shared';
 import type { Transaction } from '../../../core/db/unit-of-work.js';
+
+export const CREDENTIAL_REPOSITORY = Symbol('CREDENTIAL_REPOSITORY');
+
+export interface NewCredential {
+  readonly userId: string;
+  readonly council: string;
+  readonly uf: string;
+  readonly number: string;
+  readonly title: string | null;
+}
+
+/** Credencial com o status gravado, além do exibido (que pode ser EXPIRADA). */
+export interface LockedCredential {
+  readonly view: CredentialView;
+  readonly storedStatus: StoredCredentialStatus;
+}
+
+/** Credenciais profissionais do tenant da transação (RLS). Datas vêm do banco. */
+export interface CredentialRepository {
+  /** Usuário do vínculo no tenant; `undefined` se o vínculo não existir. */
+  userOfMembership(tx: Transaction, membershipId: string): Promise<string | undefined>;
+  /** Lança `CredentialNumberTakenError` se conselho, UF e número já existirem no tenant. */
+  create(tx: Transaction, tenantId: string, data: NewCredential): Promise<CredentialView>;
+  findForUpdate(tx: Transaction, id: string): Promise<LockedCredential | undefined>;
+  verify(
+    tx: Transaction,
+    id: string,
+    verifiedBy: string,
+    validUntil: string | null,
+  ): Promise<CredentialView>;
+  suspend(tx: Transaction, id: string): Promise<CredentialView>;
+  /** A data já passou no fuso do laboratório (o último dia de validade ainda vale). */
+  isPast(tx: Transaction, date: string): Promise<boolean>;
+  list(tx: Transaction, query: CredentialListQuery): Promise<Page<CredentialView>>;
+}
 
 export const PROFILE_REPOSITORY = Symbol('PROFILE_REPOSITORY');
 

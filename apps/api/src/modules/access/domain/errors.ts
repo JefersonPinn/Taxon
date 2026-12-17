@@ -1,5 +1,57 @@
 import { DomainError } from '../../../core/errors/domain-error.js';
 
+export class CredentialNumberTakenError extends DomainError {
+  constructor() {
+    super(
+      'CREDENTIAL_NUMBER_TAKEN',
+      'CONFLICT',
+      'Esse número já está cadastrado nesse conselho e UF.',
+    );
+  }
+}
+
+/** Inexistente ou de outro tenant: a mesma resposta, sem revelar existência. */
+export class CredentialNotFoundError extends DomainError {
+  constructor() {
+    super('CREDENTIAL_NOT_FOUND', 'NOT_FOUND', 'Credencial não encontrada.');
+  }
+}
+
+/** Vínculo informado no corpo do cadastro não existe no tenant. */
+export class CredentialMembershipNotFoundError extends DomainError {
+  constructor() {
+    super(
+      'CREDENTIAL_MEMBERSHIP_NOT_FOUND',
+      'INVALID',
+      'O usuário informado não pertence ao laboratório.',
+    );
+  }
+}
+
+/** Só a suspensão tem estado de onde não sai (RN-PRM-12). */
+export class CredentialInvalidTransitionError extends DomainError {
+  constructor() {
+    super('CREDENTIAL_INVALID_TRANSITION', 'CONFLICT', 'A credencial já está suspensa.');
+  }
+}
+
+/** Ninguém habilita nem bloqueia a própria assinatura (RN-PRM-12). */
+export class OwnCredentialLockedError extends DomainError {
+  constructor() {
+    super(
+      'OWN_CREDENTIAL_LOCKED',
+      'FORBIDDEN',
+      'Você não pode verificar nem suspender a própria credencial.',
+    );
+  }
+}
+
+export class CredentialValidityPastError extends DomainError {
+  constructor() {
+    super('CREDENTIAL_VALIDITY_PAST', 'INVALID', 'A validade informada já passou.');
+  }
+}
+
 export class ProfileNameTakenError extends DomainError {
   constructor() {
     super('PROFILE_NAME_TAKEN', 'CONFLICT', 'Já existe um perfil com esse nome.');

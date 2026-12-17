@@ -45,6 +45,15 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
       .issue({ userId: rows[0]?.user_id ?? '', tenantId: tenant, membershipId });
   }
 
+  /** Usuário com vínculo no tenant (credenciais só aparecem para membros). */
+  async function membro(tenant: string): Promise<string> {
+    const { rows } = await db.owner.query<{ user_id: string }>(
+      'SELECT user_id FROM memberships WHERE id = $1',
+      [await f.membership(tenant)],
+    );
+    return rows[0]?.user_id ?? '';
+  }
+
   /** Caso de uso @Mutation novo sem cenário aqui reprova o primeiro teste. */
   const CENARIOS: Record<string, Cenario> = {
     RenomearUnidadeUseCase: async () => {
@@ -209,6 +218,32 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .patch(`/users/${vinculo}`)
         .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`)
         .send({ status: 'INATIVO' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateCredentialUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/credentials')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`)
+        .send({ membershipId: await f.membership(tenant), uf: 'SP', number: '12345' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    VerifyCredentialUseCase: async () => {
+      const tenant = await f.tenant();
+      const credencial = await f.credential(tenant, await membro(tenant), { status: 'PENDENTE' });
+      const resposta = await request(app.getHttpServer())
+        .post(`/credentials/${credencial}/verify`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['credential.verify'])}`)
+        .send({});
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    SuspendCredentialUseCase: async () => {
+      const tenant = await f.tenant();
+      const credencial = await f.credential(tenant, await membro(tenant));
+      const resposta = await request(app.getHttpServer())
+        .post(`/credentials/${credencial}/suspend`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['credential.verify'])}`)
+        .send({ reason: 'Registro cancelado no conselho regional' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
     CreateSpeciesUseCase: async () => {
