@@ -274,7 +274,7 @@ describe('recebimento e custódia de amostras (PLANEJAMENTO §8.3)', () => {
       });
     });
 
-    it('o prazo do item conta do recebimento, dividido pelo fator quando urgente', async () => {
+    it('[RN-ITEM-07] o prazo do item conta do recebimento, dividido pelo fator quando urgente', async () => {
       const c = await cenario();
       const rotina = await pedido(c, { exames: [c.exames[0], c.exames[1]] });
       const urgente = await pedido(c, { exames: [c.exames[0]], priority: 'URGENTE' });

@@ -130,6 +130,7 @@ export const examAnalytes = pgTable(
     analyteId: uuid().notNull(),
     displayOrder: integer().notNull(),
     section: text(),
+    isRequired: boolean().notNull().default(true),
   },
   (t) => [
     primaryKey({ columns: [t.tenantId, t.examId, t.analyteId] }),

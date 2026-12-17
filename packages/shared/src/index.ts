@@ -28,6 +28,8 @@ export * from './organization/lab-unit.js';
 export * from './patients/patient.js';
 export * from './orders/order.js';
 export * from './orders/sample.js';
+export * from './results/compute-results.js';
+export * from './results/results.js';
 export * from './pagination.js';
 export * from './formula/parse-formula.js';
 export * from './formula/evaluate-formula.js';
