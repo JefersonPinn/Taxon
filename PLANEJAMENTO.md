@@ -159,6 +159,9 @@ Decisões de UX propostas (padrões adotados):
   - Tabela `professional_credentials`: conselho, UF, número, data de verificação e quem verificou.
   - Campo do conselho **parametrizável** (padrão `CRMV`), caso outro profissional legalmente habilitado precise assinar algum exame. 🔎
   - **A permissão `report.sign` sozinha não basta para assinar.** O usuário também precisa de credencial ativa e verificada pelo Gerente, além de MFA. "Ativa" é status `VERIFICADA` e `valid_until` vazio ou ainda não vencido; o último dia de validade vale até o fim, no fuso do laboratório. A checagem é a cada request, então suspender a credencial bloqueia na hora.
+  - Quem tem `user.manage` cadastra a credencial de um usuário do laboratório (vínculo LAB ou CLINIC), e ela nasce `PENDENTE`. Listar, verificar e suspender exigem `credential.verify`; ninguém verifica nem suspende a própria credencial.
+  - Verificar vale de `PENDENTE`, `SUSPENSA` ou `VERIFICADA` (renova a validade, que é definida no ato e não pode já ter passado). Suspender vale de `PENDENTE` (recusa) ou `VERIFICADA` e exige motivo, gravado na auditoria. `EXPIRADA` não é gravado: aparece na leitura quando a validade passou.
+  - Conselho, UF e número não mudam depois do cadastro, porque vão congelados no laudo. Para corrigir, cadastra-se outra credencial e suspende-se a errada.
   - Os dados do estabelecimento (CNPJ, registro no CRMV, endereço) e do RT ficam congelados no laudo.
 - **Pedido de exame:** é um ato do médico-veterinário solicitante. Por isso `requesting_vet_user_id` é obrigatório, e o assistente apenas registra o pedido em nome dele (D6). O vet precisa de CRMV cadastrado.
 
