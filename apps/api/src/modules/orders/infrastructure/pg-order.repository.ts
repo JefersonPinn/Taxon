@@ -1,17 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  OrderItemStatus,
-  OrderListQuery,
-  OrderPriority,
-  OrderStatus,
-  OrderView,
-  Page,
-} from '@taxon/shared';
+import type { OrderItemStatus, OrderPriority, OrderStatus, OrderView, Page } from '@taxon/shared';
 import type { Transaction } from '../../../core/db/unit-of-work.js';
 import { ID_GENERATOR, type IdGenerator } from '../../../core/ids/id-generator.js';
 import type {
   LockedOrder,
   NewOrder,
+  OrderFilter,
   OrderRepository,
   PricedExam,
   RequisitionData,
@@ -316,13 +310,15 @@ export class PgOrderRepository implements OrderRepository {
     return o === undefined ? undefined : toView(o, await this.items(tx, [o.id]));
   }
 
-  async list(tx: Transaction, query: OrderListQuery): Promise<Page<OrderView>> {
+  async list(tx: Transaction, query: OrderFilter): Promise<Page<OrderView>> {
     const { rows } = await tx.query<OrderRow>(
       `SELECT ${COLUNAS} FROM exam_orders
         WHERE ($1::uuid IS NULL OR id < $1::uuid)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR clinic_id = $3)
           AND ($4::uuid IS NULL OR processing_lab_unit_id = $4 OR origin_lab_unit_id = $4)
+          AND ($6::uuid IS NULL OR patient_id = $6)
+          AND ($7::uuid[] IS NULL OR clinic_id = ANY($7) OR clinic_branch_id = ANY($8::uuid[]))
         ORDER BY id DESC
         LIMIT $5`,
       [
@@ -331,6 +327,9 @@ export class PgOrderRepository implements OrderRepository {
         query.clinicId ?? null,
         query.labUnitId ?? null,
         query.limit + 1,
+        query.patientId ?? null,
+        query.reach?.clinicIds ?? null,
+        query.reach?.clinicBranchIds ?? [],
       ],
     );
     const pagina = rows.slice(0, query.limit);

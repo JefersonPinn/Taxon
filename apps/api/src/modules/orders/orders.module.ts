@@ -32,6 +32,11 @@ import {
 import { OrderItemsController } from './interface/order-items.controller.js';
 import { OrdersController } from './interface/orders.controller.js';
 import {
+  ClinicPatientHistoryResolver,
+  PatientHistoryController,
+  PatientHistoryScopeResolver,
+} from './interface/patient-history.controller.js';
+import {
   OrderItemScopeResolver,
   ReceiveSamplesScopeResolver,
   RequisitionScopeResolver,
@@ -44,7 +49,12 @@ import { SamplesController } from './interface/samples.controller.js';
 /** Pedidos, itens, amostras e bancada de resultados (PLANEJAMENTO §7.5 e §8). */
 @Module({
   imports: [AuthModule],
-  controllers: [OrdersController, SamplesController, OrderItemsController],
+  controllers: [
+    OrdersController,
+    SamplesController,
+    OrderItemsController,
+    PatientHistoryController,
+  ],
   providers: [
     { provide: ORDER_REPOSITORY, useClass: PgOrderRepository },
     { provide: REQUISITION_RENDERER, useClass: PdfkitRequisitionRenderer },
@@ -52,6 +62,8 @@ import { SamplesController } from './interface/samples.controller.js';
     { provide: LABEL_RENDERER, useClass: ThermalLabelRenderer },
     { provide: RESULTS_REPOSITORY, useClass: PgResultsRepository },
     OrderItemScopeResolver,
+    PatientHistoryScopeResolver,
+    ClinicPatientHistoryResolver,
     NewOrderScopeResolver,
     OrderListScopeResolver,
     OrderScopeResolver,

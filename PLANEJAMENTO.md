@@ -801,7 +801,13 @@ REST com prefixo `/api/v1`. Regras gerais:
 - A filial pertence à clínica da rota (`/clinics/:clinicId/branches`) e não muda de clínica; filial acessada por outra clínica responde 404. Filial sem modo de cabeçalho herda o da clínica (§10.4). Desativar a clínica não desativa as filiais. O logo entra com o cadastro de arquivos.
 - Tabelas de preço são lidas e escritas só com `price_table.manage` (sigilo comercial); quem abre pedido vê o preço pelo próprio pedido. Marcar uma tabela como padrão desmarca a anterior. A tabela própria da clínica é definida no cadastro da clínica (`priceTableId`; nula usa a padrão).
 - Preço novo (`POST /price-tables/:id/items`) encerra o vigente do mesmo exame e abre o novo no mesmo instante do banco, sem início retroativo, como nas faixas. Tirar o exame da tabela encerra a vigência (`/items/:itemId/close`), sem apagar. Preço é texto com 2 casas (`numeric(12,2)`); zero é permitido (cortesia).
-- Tutores e pacientes, pelas rotas do lab, usam `patient.read` (leitura) e `patient.write` (cadastro e edição), e o lab precisa indicar a clínica (422 sem ela). As rotas do portal da clínica (`clinic.patient.*`, clínica deduzida do escopo) e o histórico do paciente entram na Fase 4.
+- Tutores e pacientes, pelas rotas do lab, usam `patient.read` (leitura) e `patient.write` (cadastro e edição), e o lab precisa indicar a clínica (422 sem ela).
+- Portal da clínica:
+  - As rotas ficam sob `/clinic/...` (`/clinic/patients`, `/clinic/tutors`) e reaproveitam os casos de uso do lab. Cada rota declara uma só permissão, então lab e clínica não dividem rota.
+  - A clínica sai do escopo do usuário. Com acesso a uma clínica só, ela é usada sozinha; com mais de uma, é preciso informá-la (422 sem ela), e clínica fora do escopo dá 403.
+  - Paciente e tutor são da clínica: quem tem só uma filial alcança todos os pacientes e tutores da clínica dela.
+  - Para quem tem a permissão em alguma clínica, paciente ou tutor de outra clínica responde 404, como se não existisse (RN-PAT-01). Sem a permissão em lugar nenhum, a resposta é 403.
+- Histórico do paciente (`/patients/:id/history` com `patient.read`; `/clinic/patients/:id/history` com `clinic.patient.read`): pedidos com o status de cada exame, do mais novo ao mais antigo, paginados por cursor. Pelo portal, entram só os pedidos das clínicas e filiais alcançadas pelo usuário. Laudos entram na Fase 5.
 - Quem abre o pedido escolhe a unidade de processamento; com uma unidade só, ela é preenchida sozinha. A unidade de origem começa igual à de processamento e passa a ser a unidade que recebe a primeira amostra.
 - Pedidos pelo lab: o pedido vale nas unidades de origem e de processamento, na clínica e na filial (escopo das permissões). Quem só tem `order.read` numa unidade lista filtrando por ela (`?labUnitId=`); sem o filtro, a listagem é do tenant inteiro. A guia de requisição é gerada na hora a partir do pedido validado e não cancelado; não fica guardada.
 - Recebimento:

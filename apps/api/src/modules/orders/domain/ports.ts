@@ -8,6 +8,15 @@ import type {
 } from '@taxon/shared';
 import type { Transaction } from '../../../core/db/unit-of-work.js';
 
+/** Filtros internos da listagem: paciente (histórico) e alcance do portal da clínica. */
+export interface OrderFilter extends OrderListQuery {
+  readonly patientId?: string;
+  readonly reach?: {
+    readonly clinicIds: readonly string[];
+    readonly clinicBranchIds: readonly string[];
+  };
+}
+
 export const ORDER_REPOSITORY = Symbol('OrderRepository');
 export const REQUISITION_RENDERER = Symbol('RequisitionRenderer');
 
@@ -79,7 +88,7 @@ export interface OrderRepository {
   findByRequisition(tx: Transaction, token: string): Promise<OrderView | undefined>;
   cancelItems(tx: Transaction, itemIds: readonly string[], reason: string): Promise<void>;
   find(tx: Transaction, id: string): Promise<OrderView | undefined>;
-  list(tx: Transaction, query: OrderListQuery): Promise<Page<OrderView>>;
+  list(tx: Transaction, query: OrderFilter): Promise<Page<OrderView>>;
   requisition(tx: Transaction, id: string): Promise<RequisitionData | undefined>;
 }
 
