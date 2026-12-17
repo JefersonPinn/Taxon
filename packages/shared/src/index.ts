@@ -30,3 +30,8 @@ export * from './pagination.js';
 export * from './formula/parse-formula.js';
 export * from './formula/evaluate-formula.js';
 export * from './formula/check-formula-dependencies.js';
+export * from './workflow/state-machine.js';
+export * from './workflow/order-item-machine.js';
+export * from './workflow/order-machine.js';
+export * from './workflow/sample-machine.js';
+export * from './workflow/derive-order-status.js';

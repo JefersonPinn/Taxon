@@ -440,7 +440,7 @@ Convenções:
 | `sample_types` | tenant_id, id, name, container, instructions | |
 | `analytes` | tenant_id, id, code, name, unit, result_type, decimals, methodology, qualitative_options jsonb, formula, is_notifiable, is_active | unique(tenant_id, code) |
 | `exams` | tenant_id, id, code, name, sample_type_id, turnaround_hours, urgent_factor, is_notifiable, is_active | |
-| `exam_analytes` | tenant_id, exam_id, analyte_id, display_order, section | |
+| `exam_analytes` | tenant_id, exam_id, analyte_id, display_order, section, is_required (padrão verdadeiro) | A submissão do item exige os obrigatórios preenchidos (§8.1) |
 | `reference_ranges` (IM) | tenant_id, id, analyte_id, species_id, sex (`M`/`F`/`ANY`), min_age_months?, max_age_months?, optimal_min?, optimal_max?, critical_min?, critical_max?, reference_text, valid_from, valid_to?, created_by | EXCLUDE gist (tenant_id =, analyte_id =, species_id =, sex =, int4range(min,max) &&, tstzrange(valid_from, valid_to) &&). Só permite `UPDATE` em `valid_to` quando ele for nulo (trigger). CHECK `critical_min ≤ optimal_min ≤ optimal_max ≤ critical_max` (quando presentes) |
 | `price_tables` | tenant_id, id, name, is_default | um default por tenant (índice parcial único) |
 | `price_table_items` (IM) | tenant_id, id, price_table_id, exam_id, price numeric(12,2), valid_from, valid_to? | EXCLUDE na vigência |
@@ -495,7 +495,7 @@ Convenções:
 
 ## 8. Máquinas de estado
 
-As máquinas ficam como **tabela declarativa** em `packages/shared`: `{from, to, permission, guards[], effects[]}`. Um único `StateMachineService` no back as executa. Toda transição:
+As máquinas ficam como **tabela declarativa** em `packages/shared/workflow`: `{from, event, to, requires[], reasonRequired, guards[]}`. `requires` lista as permissões exigidas juntas; permissões alternativas são linhas distintas para o mesmo estado e evento, avaliadas na ordem. As guardas são nomes que o `StateMachineService` do back confere, porque dependem de dados fora do agregado. Toda transição:
 - acontece numa transação com `SELECT … FOR UPDATE` no agregado;
 - grava em `audit_logs` e `domain_events`;
 - exige `reason` quando marcada.
@@ -542,6 +542,13 @@ Cada item liberado dispara a notificação da clínica (D2). Quando o pedido che
 ### 8.3 Amostra (`samples`)
 
 `RECEBIDA → EM_PROCESSAMENTO → (DESCARTADA)`, com os ramos `EM_TRANSITO ⇄ RECEBIDA` (entre unidades) e `REJEITADA` (terminal). Cada mudança gera um `sample_custody_events`.
+
+| De → Para | Permissão | Regra |
+|---|---|---|
+| RECEBIDA → EM_TRANSITO → RECEBIDA | `sample.transfer` | Envio e recebimento entre unidades, com origem e destino na custódia |
+| RECEBIDA → EM_PROCESSAMENTO | `result.enter` | Automática, no primeiro resultado digitado de um item atendido pela amostra |
+| RECEBIDA / EM_PROCESSAMENTO → REJEITADA | `sample.reject` | Motivo padronizado obrigatório |
+| RECEBIDA / EM_PROCESSAMENTO → DESCARTADA | `sample.transfer` | Descarte físico; de RECEBIDA cobre a amostra de pedido cancelado que não chegou a ser processada |
 
 Recebimento (D1):
 1. A recepção lê o QR da guia de requisição (ou busca pelo nº do pedido).
@@ -795,6 +802,9 @@ REST com prefixo `/api/v1`. Regras gerais:
 - Tabelas de preço são lidas e escritas só com `price_table.manage` (sigilo comercial); quem abre pedido vê o preço pelo próprio pedido. Marcar uma tabela como padrão desmarca a anterior. A tabela própria da clínica é definida no cadastro da clínica (`priceTableId`; nula usa a padrão).
 - Preço novo (`POST /price-tables/:id/items`) encerra o vigente do mesmo exame e abre o novo no mesmo instante do banco, sem início retroativo, como nas faixas. Tirar o exame da tabela encerra a vigência (`/items/:itemId/close`), sem apagar. Preço é texto com 2 casas (`numeric(12,2)`); zero é permitido (cortesia).
 - Tutores e pacientes, pelas rotas do lab, usam `patient.read` (leitura) e `patient.write` (cadastro e edição), e o lab precisa indicar a clínica (422 sem ela). As rotas do portal da clínica (`clinic.patient.*`, clínica deduzida do escopo) e o histórico do paciente entram na Fase 4.
+- Quem abre o pedido escolhe a unidade de processamento; com uma unidade só, ela é preenchida sozinha. A unidade de origem começa igual à de processamento e passa a ser a unidade que recebe a primeira amostra.
+- O vet solicitante (D6) é um usuário da clínica com acesso à filial do pedido (perfil com escopo na clínica ou na filial) e credencial CRMV cadastrada e ativa. A verificação da credencial só é exigida para assinar laudo. Vet sem conta no sistema precisa ser convidado antes de constar como solicitante.
+- A idade congelada no resultado é calculada pela data de coleta da amostra válida mais recente do item; na recoleta, a da nova amostra.
 - Paciente e tutor não mudam de clínica; o tutor do paciente é sempre da mesma clínica. Espécie, sexo, tutor e os demais campos do paciente podem ser corrigidos. A data de nascimento não pode estar no futuro (no fuso do laboratório); o microchip é guardado sem espaços, em maiúsculas, com até 20 caracteres.
 
 ```
@@ -885,7 +895,7 @@ Cada fase termina com `pnpm typecheck` (`tsc --noEmit` em todos os pacotes), `pn
 - Recebimento: amostras, `sample_code` e `qr_payload`, etiqueta (PDF e ZPL); custódia, transferência e rejeição.
 - Digitação de resultados com classificação ao vivo e snapshots; submissão, revisão e devolução.
 
-**Aceite:** e2e do caminho feliz e dos alternativos (rejeição → recoleta; cancelamentos permitidos e negados; pedido de balcão).
+**Aceite:** e2e do caminho feliz e dos alternativos (rejeição → recoleta; cancelamentos permitidos e negados; pedido de balcão), como teste de API do fluxo completo. A fase é só API: as telas de pedido, recebimento e bancada entram na Fase 7, usando a mesma classificação do `shared`.
 
 ### Fase 5 — Laudo e assinatura
 - `access_logs` na visualização e no download do laudo (RN-AUD-08).
