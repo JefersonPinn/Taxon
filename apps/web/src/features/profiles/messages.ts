@@ -1,0 +1,32 @@
+import type { PermissionAudience } from '@taxon/shared';
+
+export const profilesMessages = {
+  title: 'Perfis',
+  create: 'Novo perfil',
+  formCreate: 'Novo perfil',
+  formEdit: 'Editar perfil',
+  edit: (nome: string) => `Editar ${nome}`,
+  name: 'Nome',
+  audience: 'Público',
+  origin: 'Origem',
+  template: 'Modelo',
+  custom: 'Personalizado',
+  permissions: 'Permissões',
+  permissionsCount: (n: number) => (n === 1 ? '1 permissão' : `${String(n)} permissões`),
+  status: 'Status',
+  actions: 'Ações',
+  active: 'Ativo',
+  inactive: 'Inativo',
+  audiences: { LAB: 'Laboratório', CLINIC: 'Clínica' } satisfies Record<PermissionAudience, string>,
+  requiresMfa: 'exige MFA',
+  requiresCredential: 'exige credencial verificada',
+  cannotGrant: 'Você não tem esta permissão para conceder.',
+  cannotGrantList: (descricoes: readonly string[]) =>
+    `Você não pode conceder: ${descricoes.join(', ')}.`,
+  permissionsRequired: 'Escolha ao menos uma permissão.',
+  save: 'Salvar',
+  cancel: 'Cancelar',
+  loadMore: 'Carregar mais',
+  loading: 'Carregando…',
+  empty: 'Nenhum perfil cadastrado.',
+} as const;

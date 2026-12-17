@@ -16,7 +16,7 @@ export interface TokenSource {
   renew(): Promise<string | null>;
 }
 
-export type HttpMethod = 'GET' | 'POST' | 'PATCH';
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
 export interface ApiClient {
   request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T>;

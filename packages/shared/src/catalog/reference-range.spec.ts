@@ -83,6 +83,33 @@ describe('createReferenceRangeRequestSchema', () => {
   ])('recusa %s', (_caso, extra) => {
     expect(valida(extra)).toBe(false);
   });
+
+  it.each([
+    [
+      'idades fora de ordem',
+      { minAgeMonths: 12, maxAgeMonths: 6, optimalMin: '1' },
+      ['maxAgeMonths'],
+      'A idade máxima deve ser maior que a mínima.',
+    ],
+    [
+      'limites fora de ordem',
+      { optimalMin: '9', optimalMax: '8' },
+      ['criticalMin'],
+      'Os limites devem crescer: crítico mínimo ≤ ótimo mínimo ≤ ótimo máximo ≤ crítico máximo, com críticos diferentes.',
+    ],
+    [
+      'nada informado',
+      {},
+      ['referenceText'],
+      'Informe ao menos um limite ou o texto de referência.',
+    ],
+  ])('aponta o campo e explica o erro de %s', (_caso, extra, path, message) => {
+    const resultado = createReferenceRangeRequestSchema.safeParse({ ...base, ...extra });
+
+    expect(resultado.error?.issues.map((i) => ({ path: i.path, message: i.message }))).toEqual([
+      { path, message },
+    ]);
+  });
 });
 
 describe('listReferenceRangesQuerySchema', () => {

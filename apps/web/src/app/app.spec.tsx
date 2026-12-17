@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { expectAccessible, problem, sequence } from '../test/fake-api';
 import { aMe, LAB_1, LAB_2, renderApp, sessaoAberta } from '../test/render-app';
@@ -125,5 +125,73 @@ describe('login e sessão', () => {
       expect(history.location.pathname).toBe('/species');
     });
     await expectAccessible(container);
+  });
+});
+
+describe('menu por permissão (só UX; a segurança é do backend)', () => {
+  const linksDoMenu = async () => {
+    const menu = await screen.findByRole('navigation', { name: 'Menu principal' });
+    return within(menu)
+      .getAllByRole('link')
+      .map((l) => l.textContent);
+  };
+
+  it('sem permissões, mostra só o que qualquer sessão consulta (catálogo técnico)', async () => {
+    renderApp(sessaoAberta());
+
+    expect(await linksDoMenu()).toEqual([
+      'Início',
+      'Espécies',
+      'Tipos de amostra',
+      'Analitos',
+      'Exames',
+      'Faixas de referência',
+    ]);
+    expect(screen.queryByRole('heading', { name: 'Organização' })).not.toBeInTheDocument();
+  });
+
+  it('cada cadastro aparece com a permissão que a API exige para listá-lo', async () => {
+    renderApp(
+      sessaoAberta(
+        aMe([
+          'lab_unit.manage',
+          'clinic.manage',
+          'user.manage',
+          'profile.manage',
+          'credential.verify',
+          'price_table.manage',
+          'patient.read',
+        ]),
+      ),
+    );
+
+    expect(await linksDoMenu()).toEqual([
+      'Início',
+      'Unidades',
+      'Clínicas',
+      'Usuários',
+      'Convites',
+      'Perfis',
+      'Credenciais',
+      'Espécies',
+      'Tipos de amostra',
+      'Analitos',
+      'Exames',
+      'Faixas de referência',
+      'Tabelas de preço',
+      'Tutores',
+      'Pacientes',
+    ]);
+    expect(screen.getByRole('heading', { name: 'Organização' })).toBeVisible();
+  });
+
+  it('o link leva à rota do cadastro', async () => {
+    const { user, history } = renderApp(sessaoAberta(aMe(['patient.read'])));
+
+    await user.click(await screen.findByRole('link', { name: 'Pacientes' }));
+
+    await waitFor(() => {
+      expect(history.location.pathname).toBe('/patients');
+    });
   });
 });
