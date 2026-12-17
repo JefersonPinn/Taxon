@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { ClinicAccess, OrderListQuery, OrderView, Page, PageQuery } from '@taxon/shared';
+import type {
+  ClinicAccess,
+  ClinicOrderListQuery,
+  OrderListQuery,
+  OrderView,
+  Page,
+  PageQuery,
+} from '@taxon/shared';
 import { UnitOfWork } from '../../../core/db/unit-of-work.js';
 import { OrderNotFoundError } from '../domain/errors.js';
 import { ORDER_REPOSITORY, type OrderRepository } from '../domain/ports.js';
@@ -14,6 +21,11 @@ export class ListOrdersUseCase {
 
   async list(query: OrderListQuery): Promise<Page<OrderView>> {
     return await this.uow.run((tx) => this.orders.list(tx, query));
+  }
+
+  /** Listagem do portal: só os pedidos das clínicas e filiais alcançadas pelo usuário. */
+  async listReach(query: ClinicOrderListQuery, reach: ClinicAccess): Promise<Page<OrderView>> {
+    return await this.uow.run((tx) => this.orders.list(tx, { ...query, reach }));
   }
 
   /**
