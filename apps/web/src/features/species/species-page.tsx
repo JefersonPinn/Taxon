@@ -10,7 +10,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
-import { Field, FormError } from '@/components/ui/field';
+import { CheckboxField, Field, FormError } from '@/components/ui/field';
 import { useMe } from '@/features/auth/session';
 import { useSaveSpecies, useSpeciesList } from './api';
 import { speciesMessages as m } from './messages';
@@ -31,7 +31,7 @@ export function SpeciesPage() {
   const podeGerenciar = can(grants, 'catalog.manage', {});
   const lista = useSpeciesList();
   const [edicao, setEdicao] = useState<Edicao | null>(null);
-  const especies = lista.data?.pages.flatMap((p) => p.items) ?? [];
+  const especies = lista.items;
 
   return (
     <section aria-labelledby="titulo-especies" className="flex flex-col gap-4">
@@ -177,12 +177,7 @@ function SpeciesForm({ edicao, onDone }: { readonly edicao: Edicao; readonly onD
         error={formState.errors.scientificName?.message}
         {...register('scientificName')}
       />
-      {!nova && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4" {...register('isActive')} />
-          {m.active}
-        </label>
-      )}
+      {!nova && <CheckboxField label={m.active} {...register('isActive')} />}
       <div className="flex gap-2">
         <Button type="submit" disabled={formState.isSubmitting}>
           {m.save}

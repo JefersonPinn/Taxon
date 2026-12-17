@@ -1,8 +1,7 @@
-import type { CreateSpeciesRequest, Page, SpeciesView, UpdateSpeciesRequest } from '@taxon/shared';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { CreateSpeciesRequest, SpeciesView, UpdateSpeciesRequest } from '@taxon/shared';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
-
-const PAGE_SIZE = 50;
+import { useCursorList } from '@/lib/api/use-cursor-list';
 
 /** Fábrica de query keys da feature (CLAUDE.md §9). */
 export const speciesKeys = {
@@ -11,17 +10,7 @@ export const speciesKeys = {
 };
 
 export function useSpeciesList() {
-  const { api } = useSession();
-  return useInfiniteQuery({
-    queryKey: speciesKeys.list(),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      api.request<Page<SpeciesView>>(
-        'GET',
-        `/species?limit=${String(PAGE_SIZE)}${pageParam === null ? '' : `&cursor=${pageParam}`}`,
-      ),
-    getNextPageParam: (ultima) => ultima.nextCursor,
-  });
+  return useCursorList<SpeciesView>(speciesKeys.list(), '/species');
 }
 
 export function useSaveSpecies() {
