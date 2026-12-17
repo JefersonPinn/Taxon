@@ -125,6 +125,52 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ isActive: false });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateProfileUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/profiles')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['profile.manage', 'order.read'])}`)
+        .send({ name: 'Recepção', audience: 'LAB', permissions: ['order.read'] });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateProfileUseCase: async () => {
+      const tenant = await f.tenant();
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const resposta = await request(app.getHttpServer())
+        .patch(`/profiles/${perfil}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['profile.manage'])}`)
+        .send({ name: 'Renomeado' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ReplaceProfilePermissionsUseCase: async () => {
+      const tenant = await f.tenant();
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const resposta = await request(app.getHttpServer())
+        .put(`/profiles/${perfil}/permissions`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['profile.manage', 'order.read'])}`)
+        .send({ permissions: ['order.read'] });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    AssignProfileUseCase: async () => {
+      const tenant = await f.tenant();
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const vinculo = await f.membership(tenant);
+      const resposta = await request(app.getHttpServer())
+        .post(`/memberships/${vinculo}/profiles`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`)
+        .send({ profileId: perfil, scopeType: 'TENANT' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    RemoveProfileAssignmentUseCase: async () => {
+      const tenant = await f.tenant();
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const vinculo = await f.membership(tenant);
+      const atribuicao = await f.assignProfile(tenant, vinculo, perfil, { scope_type: 'TENANT' });
+      const resposta = await request(app.getHttpServer())
+        .delete(`/memberships/${vinculo}/profiles/${atribuicao}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())

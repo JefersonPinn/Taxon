@@ -305,7 +305,8 @@ membership_profiles (membership × profile × escopo)
    escopo: TENANT | LAB_UNIT(lab_unit_id) | CLINIC(clinic_id) | CLINIC_BRANCH(clinic_branch_id)
 ```
 
-- Cada permissão tem uma `audience`: `LAB` ou `CLINIC`. O perfil só aceita permissões da sua audiência e escopos compatíveis: perfil `LAB` → `TENANT` ou `LAB_UNIT`; perfil `CLINIC` → `CLINIC` ou `CLINIC_BRANCH` (garantido no banco e pela aplicação).
+- Cada permissão tem uma `audience`: `LAB` ou `CLINIC`. O perfil só aceita permissões da sua audiência e escopos compatíveis: perfil `LAB` → `TENANT` ou `LAB_UNIT`; perfil `CLINIC` → `CLINIC` ou `CLINIC_BRANCH` (garantido no banco e pela aplicação). O vínculo só recebe perfil da sua audiência: vínculo de clínica nunca recebe perfil `LAB`.
+- **Só concede o que já tem:** criar perfil, acrescentar permissão a ele, reativá-lo ou atribuí-lo exige que quem faz tenha cada permissão `LAB` envolvida com escopo `TENANT`; para permissões `CLINIC`, basta `clinic.manage` com escopo `TENANT`, porque o laboratório administra os usuários das clínicas sem ter permissões de clínica. Ninguém atribui nem remove os próprios perfis. A audiência do perfil não muda depois de criado.
 - **Avaliação:** `authorize(perfis, permission, resource)` verifica se algum perfil concede a permissão **e** se o escopo cobre o recurso, e devolve os perfis concedentes e os escopos usados (para a auditoria, §6.5). `can()` é o atalho booleano usado pelo front. Cobertura de escopo:
   - `TENANT` cobre qualquer recurso do tenant;
   - `LAB_UNIT = X` cobre recurso ligado à unidade X. O resolver de cada endpoint informa quais unidades contam (ex.: pedido → unidade de processamento; amostra em trânsito → unidade atual); basta cobrir uma delas;

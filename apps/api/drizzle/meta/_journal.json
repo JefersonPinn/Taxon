@@ -43,6 +43,13 @@
       "when": 1797430969012,
       "tag": "0005_step_up_no_catalogo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797509328997,
+      "tag": "0006_tipo_do_vinculo_no_perfil",
+      "breakpoints": true
     }
   ]
 }
