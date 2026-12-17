@@ -16,6 +16,7 @@ export * from './catalog/exam.js';
 export * from './catalog/reference-range.js';
 export * from './catalog/sample-type.js';
 export * from './catalog/species.js';
+export * from './pricing/price-table.js';
 export * from './access/credential.js';
 export * from './access/invitation.js';
 export * from './access/profile.js';

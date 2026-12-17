@@ -23,6 +23,7 @@ export class CreateClinicUseCase {
         cnpj: input.cnpj ?? null,
         billingMode: input.billingMode,
         defaultHeaderMode: input.defaultHeaderMode,
+        priceTableId: null,
         isActive: true,
       });
       const { id: entityId, ...newData } = criada;

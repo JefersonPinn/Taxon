@@ -137,6 +137,8 @@ Legenda de nível: **U** unit · **P** propriedade · **I** integração · **C*
 | RN-RANGE-09 | Decimal, não float | `0.1 + 0.2` vs limite `0.3` classifica OK; valor `"5,0"` com vírgula é normalizado, e `value_raw` preserva o original | U, P |
 | RN-RANGE-10 | Vigência | Alterar faixa encerra a anterior (`valid_to`) e cria nova; resultado antigo mantém o `reference_range_id` antigo; `UPDATE` em outros campos é bloqueado pelo trigger | I (DB) |
 | RN-RANGE-11 | Faixa mudou entre digitação e submissão | O snapshot é recalculado na submissão e a divergência é sinalizada | I |
+| RN-PRICE-01 | Vigência do preço | Preço novo encerra o vigente do mesmo exame na tabela no mesmo instante do banco, sem início retroativo; encerrar tira o exame sem apagar o histórico; encerrar de novo dá `PRICE_ITEM_CLOSED` | I |
+| RN-PRICE-02 | Uma tabela padrão | Marcar uma tabela como padrão desmarca a anterior; nunca há duas padrão no laboratório | I |
 | RN-FORM-01 | DSL segura | Aceita `+ - * / ()`, números e `{COD}`; rejeita identificadores livres, chamadas, `constructor`, `__proto__` e strings | U, P |
 | RN-FORM-02 | Avaliação correta | VCM = `{HT}/{HEM}*10` com casos conhecidos; precedência de operadores; divisão por zero dá `FORMULA_DIV_ZERO` e o resultado fica pendente | U, P |
 | RN-FORM-03 | Dependências | Referência inexistente no exame é rejeitada no cadastro; ciclo `A→B→A` é rejeitado; calculado só resolve quando todos os insumos existem | U, I |

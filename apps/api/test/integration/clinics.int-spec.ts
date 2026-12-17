@@ -94,6 +94,7 @@ describe('cadastro de clínicas e filiais', () => {
         cnpj: '11222333000181',
         billingMode: 'CONSOLIDATED',
         defaultHeaderMode: 'LAB_DEFAULT',
+        priceTableId: null,
         isActive: true,
       });
     });

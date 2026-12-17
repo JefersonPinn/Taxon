@@ -52,8 +52,16 @@ describe('updateClinicRequestSchema', () => {
     expect(updateClinicRequestSchema.parse({ isActive: false })).toEqual({ isActive: false });
   });
 
+  it.each([[{ priceTableId: '0193b6a0-0000-7000-8000-000000000001' }], [{ priceTableId: null }]])(
+    'aceita definir ou tirar a tabela de preço da clínica: %o',
+    (corpo) => {
+      expect(updateClinicRequestSchema.parse(corpo)).toEqual(corpo);
+    },
+  );
+
   it.each([
     ['corpo vazio', {}],
+    ['tabela de preço malformada', { priceTableId: 'x' }],
     ['razão social vazia', { legalName: '' }],
     ['razão social nula', { legalName: null }],
   ])('recusa %s', (_caso, corpo) => {
