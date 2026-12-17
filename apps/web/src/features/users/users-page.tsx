@@ -2,12 +2,14 @@ import { can, type RecordStatus } from '@taxon/shared';
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/field';
 import { useMe } from '@/features/auth/session';
+import { useState } from 'react';
 import { useSetUserStatus, useUsersList } from './api';
+import { ProfileAssignments } from './profile-assignments';
 import { usersMessages as m } from './messages';
 
 /**
  * Usuários do laboratório (PLANEJAMENTO §15): lista paginada por cursor. A edição permitida
- * pela API é a situação do vínculo. A atribuição de perfis fica em outra tela.
+ * pela API é a situação do vínculo; os perfis do vínculo abrem numa seção abaixo da lista.
  */
 export function UsersPage() {
   const { grants } = useMe();
@@ -15,6 +17,8 @@ export function UsersPage() {
   const lista = useUsersList();
   const mudarStatus = useSetUserStatus();
   const usuarios = lista.items;
+  const [perfisDe, setPerfisDe] = useState<string | null>(null);
+  const membroAberto = usuarios.find((u) => u.membershipId === perfisDe);
 
   return (
     <section aria-labelledby="titulo-usuarios" className="flex flex-col gap-4">
@@ -64,6 +68,16 @@ export function UsersPage() {
                 {podeGerenciar && (
                   <td className="py-2 text-right">
                     <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={perfisDe === u.membershipId}
+                      onClick={() => {
+                        setPerfisDe(perfisDe === u.membershipId ? null : u.membershipId);
+                      }}
+                    >
+                      {m.profilesOf(u.name)}
+                    </Button>
+                    <Button
                       variant="outline"
                       size="sm"
                       disabled={mudarStatus.isPending}
@@ -83,6 +97,10 @@ export function UsersPage() {
           })}
         </tbody>
       </table>
+
+      {membroAberto !== undefined && (
+        <ProfileAssignments key={membroAberto.membershipId} member={membroAberto} />
+      )}
 
       {lista.isSuccess && usuarios.length === 0 && (
         <p className="text-sm text-muted-foreground">{m.empty}</p>

@@ -1,4 +1,4 @@
-import type { MemberType, RecordStatus } from '@taxon/shared';
+import type { MemberType, RecordStatus, ScopeType } from '@taxon/shared';
 
 export const usersMessages = {
   title: 'Usuários',
@@ -19,6 +19,26 @@ export const usersMessages = {
     ATIVO: 'Ativo',
     INATIVO: 'Inativo',
   } satisfies Record<RecordStatus, string>,
+  profilesOf: (nome: string) => `Perfis de ${nome}`,
+  profile: 'Perfil',
+  scope: 'Escopo',
+  labUnit: 'Unidade',
+  clinic: 'Clínica',
+  branch: 'Filial',
+  choose: 'Selecione',
+  required: 'Campo obrigatório.',
+  assign: 'Atribuir perfil',
+  noProfiles: 'Nenhum perfil atribuído.',
+  remove: (rotulo: string) => `Remover ${rotulo}`,
+  confirmRemove: 'Confirmar remoção',
+  back: 'Voltar',
+  profilesForbidden: 'Para atribuir perfis, você precisa também da permissão de gerenciar perfis.',
+  scopes: {
+    TENANT: 'Todo o laboratório',
+    LAB_UNIT: 'Unidade',
+    CLINIC: 'Clínica',
+    CLINIC_BRANCH: 'Filial',
+  } satisfies Record<ScopeType, string>,
   loadMore: 'Carregar mais',
   empty: 'Nenhum usuário no laboratório.',
   loading: 'Carregando…',

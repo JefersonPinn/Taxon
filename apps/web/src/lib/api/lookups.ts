@@ -1,6 +1,9 @@
 import type {
   AnalyteView,
+  ClinicBranchView,
   ClinicView,
+  ExamView,
+  LabUnitView,
   MemberView,
   PriceTableView,
   ProfileView,
@@ -38,3 +41,14 @@ export const useAllProfiles = (enabled: boolean) =>
 /** `GET /users` exige `user.manage`. */
 export const useAllMembers = (enabled: boolean) =>
   useLookup<MemberView>(['users', 'all'], '/users', enabled);
+/** `GET /lab-units` exige `lab_unit.manage`. */
+export const useAllLabUnits = (enabled: boolean) =>
+  useLookup<LabUnitView>(['lab-units', 'all'], '/lab-units', enabled);
+/** Filiais de uma clínica (`clinic.manage`); sem clínica escolhida, não consulta. */
+export const useAllBranches = (clinicId: string) =>
+  useLookup<ClinicBranchView>(
+    ['clinics', 'branches', clinicId, 'all'],
+    `/clinics/${clinicId}/branches`,
+    clinicId !== '',
+  );
+export const useAllExams = () => useLookup<ExamView>(['exams', 'all'], '/exams');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decimalFromInput, decimalPtBr, formatIsoDate } from './format';
+import { decimalFromInput, decimalPtBr, formatBrl, formatIsoDate } from './format';
 
 describe('decimal como texto (resultado, faixa, fator), sem passar por float', () => {
   it('exibe com vírgula', () => {
@@ -11,6 +11,14 @@ describe('decimal como texto (resultado, faixa, fator), sem passar por float', (
     expect(decimalFromInput(' 12,5 ')).toBe('12.5');
     expect(decimalFromInput('7.25')).toBe('7.25');
     expect(decimalFromInput('  ')).toBeNull();
+  });
+});
+
+describe('dinheiro (texto decimal da API)', () => {
+  it('exibe em BRL a partir do texto, sem float', () => {
+    expect(formatBrl('45.90')).toBe('R$ 45,90');
+    expect(formatBrl('1234567.89')).toBe('R$ 1.234.567,89');
+    expect(formatBrl('0.10')).toBe('R$ 0,10');
   });
 });
 

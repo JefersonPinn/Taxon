@@ -1,5 +1,11 @@
-import type { MemberView, RecordStatus, UpdateMembershipRequest } from '@taxon/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type {
+  AssignProfileRequest,
+  MemberView,
+  MembershipProfileView,
+  RecordStatus,
+  UpdateMembershipRequest,
+} from '@taxon/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
 import { useCursorList } from '@/lib/api/use-cursor-list';
 
@@ -11,6 +17,39 @@ export const usersKeys = {
 
 export function useUsersList() {
   return useCursorList<MemberView>(usersKeys.list(), '/users');
+}
+
+export const assignmentKeys = {
+  of: (membershipId: string) => [...usersKeys.all, 'profiles', membershipId] as const,
+};
+
+export function useAssignments(membershipId: string) {
+  const { api } = useSession();
+  return useQuery({
+    queryKey: assignmentKeys.of(membershipId),
+    queryFn: () =>
+      api.request<readonly MembershipProfileView[]>('GET', `/memberships/${membershipId}/profiles`),
+  });
+}
+
+export function useAssignProfile(membershipId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AssignProfileRequest) =>
+      api.request<MembershipProfileView>('POST', `/memberships/${membershipId}/profiles`, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: assignmentKeys.of(membershipId) }),
+  });
+}
+
+export function useRemoveAssignment(membershipId: string) {
+  const { api } = useSession();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.request<undefined>('DELETE', `/memberships/${membershipId}/profiles/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: assignmentKeys.of(membershipId) }),
+  });
 }
 
 export function useSetUserStatus() {
