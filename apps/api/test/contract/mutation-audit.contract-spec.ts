@@ -72,6 +72,94 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateSpeciesUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/species')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ commonName: 'Grilo' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateSpeciesUseCase: async () => {
+      const tenant = await f.tenant();
+      const especie = await f.species(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/species/${especie}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateAnalyteUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/analytes')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ code: 'HB', name: 'Hemoglobina', resultType: 'NUMERIC' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateAnalyteUseCase: async () => {
+      const tenant = await f.tenant();
+      const analito = await f.analyte(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/analytes/${analito}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateExamUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/exams')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({
+          code: 'HEMO',
+          name: 'Hemograma',
+          sampleTypeId: await f.sampleType(tenant),
+          turnaroundHours: 24,
+          analytes: [{ analyteId: await f.analyte(tenant) }],
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateExamUseCase: async () => {
+      const tenant = await f.tenant();
+      const exame = await f.exam(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/exams/${exame}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateReferenceRangeUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/reference-ranges')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['reference_range.manage'])}`)
+        .send({
+          analyteId: await f.analyte(tenant),
+          speciesId: await f.species(tenant),
+          sex: 'ANY',
+          optimalMin: '5.5',
+          optimalMax: '8.5',
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateSampleTypeUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/sample-types')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ name: 'Soro' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateSampleTypeUseCase: async () => {
+      const tenant = await f.tenant();
+      const tipo = await f.sampleType(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/sample-types/${tipo}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['catalog.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
   };
 
   beforeAll(async () => {

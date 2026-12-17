@@ -29,5 +29,8 @@ export const RequirePermission = (code: PermissionCode, resolver?: Type<Resource
 
 export const Public = () => SetMetadata(PUBLIC_METADATA, true);
 
-/** Exige sessão válida, mas nenhuma permissão: dados do próprio usuário (ex.: `GET /me`). */
+/**
+ * Exige sessão válida, mas nenhuma permissão: dados do próprio usuário (ex.: `GET /me`) e
+ * leitura do catálogo técnico do tenant (PLANEJAMENTO §15).
+ */
 export const Authenticated = () => SetMetadata(AUTHENTICATED_METADATA, true);
