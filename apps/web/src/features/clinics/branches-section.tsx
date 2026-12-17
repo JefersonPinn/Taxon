@@ -10,6 +10,7 @@ import {
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { AddressFieldset, addressToForm } from '@/components/address-fieldset';
 import { Button } from '@/components/ui/button';
 import { CheckboxField, Field, FormError, SelectField } from '@/components/ui/field';
 import { useMe } from '@/features/auth/session';
@@ -161,15 +162,7 @@ function BranchForm({
           email: '',
           headerMode: '',
           isActive: true,
-          address: {
-            cep: '',
-            street: '',
-            number: '',
-            complement: '',
-            district: '',
-            city: '',
-            uf: '',
-          },
+          address: addressToForm(null),
         }
       : {
           name: edicao.name,
@@ -178,15 +171,7 @@ function BranchForm({
           email: edicao.email ?? '',
           headerMode: edicao.headerMode ?? '',
           isActive: edicao.isActive,
-          address: {
-            cep: edicao.address?.cep ?? '',
-            street: edicao.address?.street ?? '',
-            number: edicao.address?.number ?? '',
-            complement: edicao.address?.complement ?? '',
-            district: edicao.address?.district ?? '',
-            city: edicao.address?.city ?? '',
-            uf: edicao.address?.uf ?? '',
-          },
+          address: addressToForm(edicao.address),
         },
   });
   const erros = formState.errors;
@@ -222,32 +207,12 @@ function BranchForm({
         error={erros.headerMode?.message}
         {...register('headerMode')}
       />
-      <fieldset className="flex flex-col gap-4 rounded-md border p-3">
-        <legend className="px-1 text-sm font-medium">{m.addressTitle}</legend>
-        <Field label={m.cep} error={erros.address?.cep?.message} {...register('address.cep')} />
-        <Field
-          label={m.street}
-          error={erros.address?.street?.message}
-          {...register('address.street')}
-        />
-        <Field
-          label={m.number}
-          error={erros.address?.number?.message}
-          {...register('address.number')}
-        />
-        <Field
-          label={m.complement}
-          error={erros.address?.complement?.message}
-          {...register('address.complement')}
-        />
-        <Field
-          label={m.district}
-          error={erros.address?.district?.message}
-          {...register('address.district')}
-        />
-        <Field label={m.city} error={erros.address?.city?.message} {...register('address.city')} />
-        <Field label={m.uf} error={erros.address?.uf?.message} {...register('address.uf')} />
-      </fieldset>
+      <AddressFieldset
+        campo={(nome) => ({
+          ...register(`address.${nome}`),
+          error: erros.address?.[nome]?.message,
+        })}
+      />
       {!nova && <CheckboxField label={m.active} {...register('isActive')} />}
       <div className="flex gap-2">
         <Button type="submit" disabled={formState.isSubmitting}>

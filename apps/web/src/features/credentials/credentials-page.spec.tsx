@@ -27,6 +27,7 @@ const CRED_ANA = {
   id: 'c1',
   membershipId: MEMBRO_ANA,
   userId: 'u-ana',
+  userName: 'Ana Souza',
   council: 'CRMV',
   uf: 'SP',
   number: '12345',
@@ -45,6 +46,7 @@ const CRED_BIA = {
   id: 'c2',
   membershipId: MEMBRO_BIA,
   userId: 'u1',
+  userName: 'Bia Lima',
   council: 'CRMV',
   uf: 'RJ',
   number: '999',
@@ -89,7 +91,7 @@ describe('tela de credenciais', () => {
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).not.toBeInTheDocument();
   });
 
-  it('sem user.manage não mostra o cadastro; sem credential.verify não mostra as ações', async () => {
+  it('sem user.manage não mostra o cadastro, mas mostra o nome do profissional', async () => {
     renderApp(
       {
         ...sessaoAberta(aMe(['credential.verify'])),
@@ -98,9 +100,8 @@ describe('tela de credenciais', () => {
       '/credentials',
     );
 
-    expect(
-      await screen.findByRole('button', { name: 'Verificar credencial de CRMV/SP 12345' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('row', { name: /Ana Souza CRMV\/SP 12345/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Verificar credencial de Ana Souza' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Nova credencial' })).not.toBeInTheDocument();
   });
 

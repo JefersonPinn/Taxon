@@ -98,6 +98,7 @@ describe('tela de unidades', () => {
       name: 'Norte',
       cnpj: null,
       crmvRegistration: null,
+      address: null,
       phone: null,
     });
     expect(screen.queryByLabelText('Código')).not.toBeInTheDocument();
@@ -162,9 +163,50 @@ describe('tela de unidades', () => {
       name: 'Central',
       cnpj: null,
       crmvRegistration: null,
+      address: CENTRAL.address,
       phone: '1133334444',
       isActive: false,
     });
+  });
+
+  it('edita o endereço da unidade', async () => {
+    const { user, api } = renderApp(
+      {
+        ...gerente(),
+        'GET /lab-units?limit=50': () => pagina([CENTRAL]),
+        'PATCH /lab-units/l1': () => ({ status: 200, body: CENTRAL }),
+      },
+      '/lab-units',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Editar Central' }));
+    const endereco = screen.getByRole('group', { name: 'Endereço' });
+    expect(within(endereco).getByLabelText('Logradouro')).toHaveValue('Av. Paulista');
+    await user.type(within(endereco).getByLabelText('Complemento'), 'Sala 2');
+    await user.clear(within(endereco).getByLabelText('CEP'));
+    await user.type(within(endereco).getByLabelText('CEP'), '01310-200');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await screen.findByRole('button', { name: 'Nova unidade' });
+    expect(api.calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+      address: { ...CENTRAL.address, cep: '01310200', complement: 'Sala 2' },
+    });
+  });
+
+  it('endereço começado exige os campos obrigatórios', async () => {
+    const { user, api } = renderApp(
+      { ...gerente(), 'GET /lab-units?limit=50': () => pagina([]) },
+      '/lab-units',
+    );
+
+    await user.click(await screen.findByRole('button', { name: 'Nova unidade' }));
+    await user.type(screen.getByLabelText('Código'), 'nor');
+    await user.type(screen.getByLabelText('Nome'), 'Norte');
+    await user.type(screen.getByLabelText('CEP'), '01310100');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(await screen.findByLabelText('Logradouro')).toHaveAttribute('aria-invalid', 'true');
+    expect(api.calls.some((c) => c.method === 'POST' && c.path === '/lab-units')).toBe(false);
   });
 
   it('cancelar fecha o formulário sem enviar', async () => {

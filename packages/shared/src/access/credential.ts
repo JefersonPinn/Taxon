@@ -59,6 +59,8 @@ export interface CredentialView {
   readonly id: string;
   readonly membershipId: string;
   readonly userId: string;
+  /** Nome do profissional: quem verifica credenciais não precisa de `user.manage` para vê-lo. */
+  readonly userName: string;
   readonly council: string;
   readonly uf: string;
   readonly number: string;

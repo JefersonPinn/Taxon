@@ -49,7 +49,6 @@ export function CredentialsPage() {
   const profissionais = useAllMembers(podeCadastrar);
   const [acao, setAcao] = useState<Acao | null>(null);
   const credenciais = lista.items;
-  const nomes = new Map(profissionais.items.map((p) => [p.membershipId, p.name]));
   const erro = lista.error?.message ?? profissionais.error?.message ?? null;
 
   return (
@@ -81,7 +80,7 @@ export function CredentialsPage() {
       {acao?.tipo === 'verificar' && (
         <VerifyForm
           credencial={acao.credencial}
-          nome={nomes.get(acao.credencial.membershipId) ?? registro(acao.credencial)}
+          nome={acao.credencial.userName}
           onDone={() => {
             setAcao(null);
           }}
@@ -90,7 +89,7 @@ export function CredentialsPage() {
       {acao?.tipo === 'suspender' && (
         <SuspendForm
           credencial={acao.credencial}
-          nome={nomes.get(acao.credencial.membershipId) ?? registro(acao.credencial)}
+          nome={acao.credencial.userName}
           onDone={() => {
             setAcao(null);
           }}
@@ -102,11 +101,9 @@ export function CredentialsPage() {
       <table aria-labelledby="titulo-credenciais" className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b text-left">
-            {podeCadastrar && (
-              <th scope="col" className="py-2 font-medium">
-                {m.professional}
-              </th>
-            )}
+            <th scope="col" className="py-2 font-medium">
+              {m.professional}
+            </th>
             <th scope="col" className="py-2 font-medium">
               {m.registration}
             </th>
@@ -125,11 +122,11 @@ export function CredentialsPage() {
         </thead>
         <tbody>
           {credenciais.map((c) => {
-            const nome = nomes.get(c.membershipId) ?? registro(c);
+            const nome = c.userName;
             const podeAgir = podeVerificar && c.userId !== user.id;
             return (
               <tr key={c.id} className="border-b">
-                {podeCadastrar && <td className="py-2">{nomes.get(c.membershipId) ?? '—'}</td>}
+                <td className="py-2">{c.userName}</td>
                 <td className="num py-2">{registro(c)}</td>
                 <td className="num py-2">
                   {c.validUntil === null ? m.noValidity : formatIsoDate(c.validUntil)}

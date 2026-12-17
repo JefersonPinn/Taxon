@@ -15,6 +15,7 @@ interface CredentialRow {
   readonly id: string;
   readonly membership_id: string;
   readonly user_id: string;
+  readonly user_name: string;
   readonly council: string;
   readonly uf: string;
   readonly number: string;
@@ -29,19 +30,21 @@ interface CredentialRow {
 const HOJE = '(now() AT TIME ZONE t.timezone)::date';
 
 const SELECT = `
-  SELECT pc.id, m.id AS membership_id, pc.user_id, pc.council, pc.uf, pc.number, pc.title,
+  SELECT pc.id, m.id AS membership_id, pc.user_id, u.name AS user_name, pc.council, pc.uf, pc.number, pc.title,
          pc.status AS stored_status,
          CASE WHEN pc.status = 'VERIFICADA' AND pc.valid_until < ${HOJE}
               THEN 'EXPIRADA' ELSE pc.status END AS status,
          pc.verified_at, to_char(pc.valid_until, 'YYYY-MM-DD') AS valid_until
     FROM professional_credentials pc
     JOIN tenants t ON t.id = pc.tenant_id
-    JOIN memberships m ON m.tenant_id = pc.tenant_id AND m.user_id = pc.user_id`;
+    JOIN memberships m ON m.tenant_id = pc.tenant_id AND m.user_id = pc.user_id
+    JOIN users u ON u.id = pc.user_id`;
 
 const toView = (r: CredentialRow): CredentialView => ({
   id: r.id,
   membershipId: r.membership_id,
   userId: r.user_id,
+  userName: r.user_name,
   council: r.council,
   uf: r.uf,
   number: r.number,

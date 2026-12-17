@@ -7,6 +7,7 @@ import {
   updateClinicRequestSchema,
 } from '@taxon/shared';
 import { z } from 'zod';
+import { addressFormSchema, addressFromForm } from '@/components/address-fieldset';
 
 /** Texto opcional: vazio vai à API como `null`. */
 const ouNulo = (v: string) => (v.trim() === '' ? null : v);
@@ -49,10 +50,7 @@ export function updateClinicFormSchema(comTabelaPreco: boolean) {
     .pipe(updateClinicRequestSchema);
 }
 
-/**
- * Valores crus do formulário de filial. O endereço é um grupo: só vai à API quando algum dos
- * seus campos está preenchido, e aí os obrigatórios são validados pelo `addressSchema`.
- */
+/** Valores crus do formulário de filial. O endereço segue a regra de grupo de `addressFromForm`. */
 const valoresFilial = z.object({
   name: z.string(),
   cnpj: z.string(),
@@ -60,28 +58,15 @@ const valoresFilial = z.object({
   email: z.string(),
   headerMode: z.union([z.literal(''), z.enum(HEADER_MODES)]),
   isActive: z.boolean(),
-  address: z.object({
-    cep: z.string(),
-    street: z.string(),
-    number: z.string(),
-    complement: z.string(),
-    district: z.string(),
-    city: z.string(),
-    uf: z.string(),
-  }),
+  address: addressFormSchema,
 });
 export type BranchFormValues = z.input<typeof valoresFilial>;
-
-const endereco = (e: BranchFormValues['address']) =>
-  Object.values(e).some((campo) => campo.trim() !== '')
-    ? { ...e, complement: ouNulo(e.complement) }
-    : null;
 
 export const createBranchFormSchema = valoresFilial
   .transform((v): z.input<typeof createClinicBranchRequestSchema> => ({
     name: v.name,
     cnpj: ouNulo(v.cnpj),
-    address: endereco(v.address),
+    address: addressFromForm(v.address),
     phone: ouNulo(v.phone),
     email: ouNulo(v.email),
     headerMode: v.headerMode === '' ? null : v.headerMode,
@@ -92,7 +77,7 @@ export const updateBranchFormSchema = valoresFilial
   .transform((v): z.input<typeof updateClinicBranchRequestSchema> => ({
     name: v.name,
     cnpj: ouNulo(v.cnpj),
-    address: endereco(v.address),
+    address: addressFromForm(v.address),
     phone: ouNulo(v.phone),
     email: ouNulo(v.email),
     headerMode: v.headerMode === '' ? null : v.headerMode,
