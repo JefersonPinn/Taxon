@@ -102,6 +102,7 @@ describe('[RN-PRM-12] credenciais profissionais', () => {
         id: expect.any(String) as string,
         membershipId: vinculo,
         userId: await usuarioDo(vinculo),
+        userName: expect.any(String) as string,
         council: 'CRMV',
         uf: 'SP',
         number: expect.stringMatching(/^\d+$/) as string,
@@ -299,6 +300,28 @@ describe('[RN-PRM-12] credenciais profissionais', () => {
       expect(resposta.status).toBe(200);
       const itens = (resposta.body as Page<CredentialView>).items;
       expect(itens.map((c) => [c.id, c.status])).toEqual([[vencida, 'EXPIRADA']]);
+    });
+
+    it('traz o nome do profissional para quem só verifica credenciais', async () => {
+      const tenant = await f.tenant();
+      const gerente = await sessao(tenant, GERENTE);
+      const verificador = await sessao(tenant, ['credential.verify']);
+      const { vinculo } = await cadastrar(tenant, gerente);
+      const { rows } = await db.owner.query<{ name: string }>(
+        'SELECT u.name FROM users u JOIN memberships m ON m.user_id = u.id WHERE m.id = $1',
+        [vinculo],
+      );
+
+      const resposta = await enviar(
+        'get',
+        `/credentials?membershipId=${vinculo}`,
+        verificador.token,
+      );
+
+      expect(resposta.status).toBe(200);
+      const [credencial] = (resposta.body as Page<CredentialView>).items;
+      expect(credencial?.userName).toBe(rows[0]?.name);
+      expect(credencial?.userName).toBeTruthy();
     });
   });
 });

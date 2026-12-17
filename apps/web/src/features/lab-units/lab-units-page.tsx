@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { CheckboxField, Field, FormError } from '@/components/ui/field';
+import { AddressFieldset, addressToForm } from '@/components/address-fieldset';
 import { useMe } from '@/features/auth/session';
 import { useLabUnitsList, useSaveLabUnit } from './api';
 import { labUnitMessages as m } from './messages';
@@ -151,7 +152,15 @@ function LabUnitForm({ edicao, onDone }: { readonly edicao: Edicao; readonly onD
   >({
     resolver: zodResolver(nova ? createLabUnitFormSchema : updateLabUnitFormSchema),
     defaultValues: nova
-      ? { code: '', name: '', cnpj: '', crmvRegistration: '', phone: '', isActive: true }
+      ? {
+          code: '',
+          name: '',
+          cnpj: '',
+          crmvRegistration: '',
+          phone: '',
+          isActive: true,
+          address: addressToForm(null),
+        }
       : {
           code: edicao.code,
           name: edicao.name,
@@ -159,8 +168,10 @@ function LabUnitForm({ edicao, onDone }: { readonly edicao: Edicao; readonly onD
           crmvRegistration: edicao.crmvRegistration ?? '',
           phone: edicao.phone ?? '',
           isActive: edicao.isActive,
+          address: addressToForm(edicao.address),
         },
   });
+  const erros = formState.errors;
 
   const enviar = async (body: CreateLabUnitRequest | UpdateLabUnitRequest) => {
     await salvar.mutateAsync(
@@ -193,6 +204,12 @@ function LabUnitForm({ edicao, onDone }: { readonly edicao: Edicao; readonly onD
         {...register('crmvRegistration')}
       />
       <Field label={m.phone} error={formState.errors.phone?.message} {...register('phone')} />
+      <AddressFieldset
+        campo={(nome) => ({
+          ...register(`address.${nome}`),
+          error: erros.address?.[nome]?.message,
+        })}
+      />
       {!nova && <CheckboxField label={m.active} {...register('isActive')} />}
       <div className="flex gap-2">
         <Button type="submit" disabled={formState.isSubmitting}>
