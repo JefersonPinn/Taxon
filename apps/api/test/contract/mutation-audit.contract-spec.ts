@@ -171,6 +171,46 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`);
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateInvitationUseCase: async () => {
+      const tenant = await f.tenant();
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const resposta = await request(app.getHttpServer())
+        .post('/invitations')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`)
+        .send({
+          email: 'convidada@lab.com',
+          memberType: 'LAB',
+          profiles: [{ profileId: perfil, scopeType: 'TENANT' }],
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    RevokeInvitationUseCase: async () => {
+      const tenant = await f.tenant();
+      const token = await tokenCom(tenant, ['user.manage']);
+      const perfil = await f.accessProfile(tenant, 'LAB');
+      const criado = await request(app.getHttpServer())
+        .post('/invitations')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          email: 'revogada@lab.com',
+          memberType: 'LAB',
+          profiles: [{ profileId: perfil, scopeType: 'TENANT' }],
+        });
+      const { id } = criado.body as { id: string };
+      const resposta = await request(app.getHttpServer())
+        .post(`/invitations/${id}/revoke`)
+        .set('Authorization', `Bearer ${token}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateMembershipStatusUseCase: async () => {
+      const tenant = await f.tenant();
+      const vinculo = await f.membership(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/users/${vinculo}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['user.manage'])}`)
+        .send({ status: 'INATIVO' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())

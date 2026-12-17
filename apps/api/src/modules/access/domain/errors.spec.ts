@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { DomainError } from '../../../core/errors/domain-error.js';
 import {
+  AccountExistsError,
+  AlreadyMemberError,
   AssignmentProfileNotFoundError,
   AssignmentScopeNotFoundError,
+  InvitationEmailMismatchError,
+  InvitationNotFoundError,
+  InvitationNotPendingError,
+  InvitationPendingError,
   MembershipNotFoundError,
   MembershipProfileNotFoundError,
+  OwnMembershipLockedError,
   OwnProfilesLockedError,
   PermissionNotGrantableError,
   ProfileAlreadyAssignedError,
@@ -67,6 +74,43 @@ describe('erros de domínio de acesso', () => {
       'PROFILE_ALREADY_ASSIGNED',
       'CONFLICT',
       'O vínculo já tem esse perfil nesse escopo.',
+    ],
+    [new InvitationNotFoundError(), 'INVITATION_NOT_FOUND', 'NOT_FOUND', 'Convite não encontrado.'],
+    [
+      new InvitationNotPendingError(),
+      'INVITATION_NOT_PENDING',
+      'CONFLICT',
+      'O convite já foi aceito, revogado ou expirou.',
+    ],
+    [
+      new InvitationPendingError(),
+      'INVITATION_PENDING',
+      'CONFLICT',
+      'Já existe um convite pendente para esse e-mail.',
+    ],
+    [
+      new AlreadyMemberError(),
+      'ALREADY_MEMBER',
+      'CONFLICT',
+      'Esse e-mail já pertence a um usuário do laboratório.',
+    ],
+    [
+      new AccountExistsError(),
+      'ACCOUNT_EXISTS',
+      'CONFLICT',
+      'Esse e-mail já tem conta. Entre com ela para aceitar o convite.',
+    ],
+    [
+      new InvitationEmailMismatchError(),
+      'INVITATION_EMAIL_MISMATCH',
+      'FORBIDDEN',
+      'O convite foi enviado para outro e-mail.',
+    ],
+    [
+      new OwnMembershipLockedError(),
+      'OWN_MEMBERSHIP_LOCKED',
+      'FORBIDDEN',
+      'Você não pode alterar o próprio vínculo.',
     ],
   ])('%s tem código, tipo e mensagem estáveis', (erro, code, kind, message) => {
     expect({ code: erro.code, kind: erro.kind, message: erro.message }).toEqual({

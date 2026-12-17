@@ -292,6 +292,11 @@ O CI usa service containers no GitHub Actions. Stack de ferramentas: Node 26 LTS
   3. O sistema emite um JWT com `sub`, `tenant_id` e `membership_id`.
   4. A troca de tenant já autenticado usa o refresh da sessão (cookie): emite um novo token e continua a mesma família de sessões no novo tenant, com o prazo do login; o refresh anterior deixa de valer.
 - O convite de usuário é feito pelo lab: o usuário recebe o link e define a senha, ou só ganha o novo vínculo se já tiver conta.
+  - O convite (`user_invitations`) já leva o tipo do vínculo e os perfis com escopo; convidar segue a regra "só concede o que já tem" (§6.2). Um convite pendente por e-mail no laboratório; quem já é membro não é convidado.
+  - O token é opaco, vale 7 dias e uma vez só; o banco guarda só o hash. A API devolve o link uma única vez, na criação, e grava `UserInvited` na outbox; reenviar (Fase 6) gera token novo.
+  - O aceite chega sem tenant: a função `auth_invitation_by_token` (SECURITY DEFINER) acha o convite pelo hash. Sem conta, o convidado informa nome e senha (mínimo de 15 caracteres, sem regra de composição) e a conta global nasce aí. Com conta, aceita logado com o mesmo e-mail.
+  - A auditoria do aceite fica em nome do convidado, atribuída ao convite (não há permissão envolvida); o e-mail não entra na auditoria.
+  - Desativar o vínculo corta o acesso no laboratório na hora; a conta global continua. Ninguém altera o próprio vínculo, e reativar exige poder conceder os perfis dele.
 - `platform_admins` é separado e sem acesso a dados de tenant, salvo pela concessão de suporte (§3).
 
 ### 6.2 Modelo de permissões (D3)
@@ -787,6 +792,8 @@ REST com prefixo `/api/v1`. Regras gerais:
 ```
 POST   /auth/login | /auth/mfa/verify | /auth/refresh | /auth/logout | /auth/switch-tenant | /auth/step-up
 GET    /me  (usuário, vínculos, permissões efetivas com escopos)
+
+POST   /invitations/:id/revoke | /invitations/accept (público) | /invitations/accept-as-member
 
 /lab-units, /clinics, /clinics/:id/branches, /users, /invitations, /profiles, /profiles/:id/permissions,
 /memberships/:id/profiles, /credentials, /credentials/:id/verify

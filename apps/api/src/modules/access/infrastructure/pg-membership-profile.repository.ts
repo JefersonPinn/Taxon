@@ -140,6 +140,21 @@ export class PgMembershipProfileRepository implements MembershipProfileRepositor
     await tx.query('DELETE FROM membership_profiles WHERE id = $1', [id]);
   }
 
+  async scopeExists(tx: Transaction, input: AssignProfileRequest): Promise<boolean> {
+    const tabela = {
+      TENANT: null,
+      LAB_UNIT: 'lab_units',
+      CLINIC: 'clinics',
+      CLINIC_BRANCH: 'clinic_branches',
+    }[input.scopeType];
+    const id = colunas(input).find((c) => c !== null);
+    if (tabela === null || id === undefined) {
+      return true;
+    }
+    const { rows } = await tx.query(`SELECT 1 FROM ${tabela} WHERE id = $1`, [id]);
+    return rows.length > 0;
+  }
+
   private async find(
     tx: Transaction,
     membershipId: string,

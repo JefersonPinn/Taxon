@@ -50,6 +50,13 @@
       "when": 1797509328997,
       "tag": "0006_tipo_do_vinculo_no_perfil",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797510213752,
+      "tag": "0007_convites_de_usuario",
+      "breakpoints": true
     }
   ]
 }
