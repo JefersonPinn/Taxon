@@ -19,11 +19,9 @@ export interface ClientInfo {
   readonly userAgent: string | undefined;
 }
 
-export interface TenantOption {
-  readonly tenantId: string;
-  readonly name: string;
-  readonly memberType: string;
-}
+import type { TenantOption } from '@taxon/shared';
+
+export type { TenantOption };
 
 export type AuthResult =
   | {
