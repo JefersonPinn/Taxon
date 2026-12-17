@@ -461,7 +461,7 @@ Ficam em `apps/api/test/support/` e `packages/shared/test-support/`.
 
 Em cada fase, os testes listados são escritos **primeiro**, na ordem indicada. Quando uma fase é concluída, ela entra na linha abaixo; a partir daí o `pnpm test:trace` exige teste para todo ID listado nela.
 
-**Fases concluídas:** 0, 1, 2, 3
+**Fases concluídas:** 0, 1, 2, 3, 4
 
 | Fase | Primeiros testes (Red) | Depois (Green) |
 |---|---|---|
