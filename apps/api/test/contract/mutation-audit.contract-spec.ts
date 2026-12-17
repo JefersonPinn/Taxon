@@ -72,6 +72,59 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    CreateLabUnitUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/lab-units')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['lab_unit.manage'])}`)
+        .send({ code: 'CEN', name: 'Central' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateLabUnitUseCase: async () => {
+      const tenant = await f.tenant();
+      const unidade = await f.labUnit(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/lab-units/${unidade}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['lab_unit.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateClinicUseCase: async () => {
+      const tenant = await f.tenant();
+      const resposta = await request(app.getHttpServer())
+        .post('/clinics')
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['clinic.manage'])}`)
+        .send({ legalName: 'Clínica Vet Ltda', tradeName: 'Vet Center' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateClinicUseCase: async () => {
+      const tenant = await f.tenant();
+      const clinica = await f.clinic(tenant);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/clinics/${clinica}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['clinic.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    CreateClinicBranchUseCase: async () => {
+      const tenant = await f.tenant();
+      const clinica = await f.clinic(tenant);
+      const resposta = await request(app.getHttpServer())
+        .post(`/clinics/${clinica}/branches`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['clinic.manage'])}`)
+        .send({ name: 'Matriz' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    UpdateClinicBranchUseCase: async () => {
+      const tenant = await f.tenant();
+      const clinica = await f.clinic(tenant);
+      const filial = await f.branch(tenant, clinica);
+      const resposta = await request(app.getHttpServer())
+        .patch(`/clinics/${clinica}/branches/${filial}`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['clinic.manage'])}`)
+        .send({ isActive: false });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())
