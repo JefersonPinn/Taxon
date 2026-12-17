@@ -371,6 +371,65 @@ describe('[RN-AUD-02] todo caso de uso @Mutation grava exatamente uma linha de a
         .send({ reason: 'Clínica desistiu' });
       return { tenant, requestId: String(resposta.headers['x-request-id']) };
     },
+    ReceiveSamplesUseCase: async () => {
+      const { tenant, order, item, unit, exam } = await f.orderScenario();
+      const { rows } = await db.owner.query<{ sample_type_id: string }>(
+        'SELECT sample_type_id FROM exams WHERE id = $1',
+        [exam],
+      );
+      const resposta = await request(app.getHttpServer())
+        .post(`/orders/${order}/samples`)
+        .set(
+          'Authorization',
+          `Bearer ${await tokenCom(tenant, ['sample.receive', 'order.validate'])}`,
+        )
+        .send({
+          labUnitId: unit,
+          samples: [
+            {
+              sampleTypeId: rows[0]?.sample_type_id,
+              orderItemIds: [item],
+              collectedAt: '2026-01-01T08:00:00Z',
+            },
+          ],
+        });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    TransferSampleUseCase: async () => {
+      const { tenant, sample } = await f.sampleScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/samples/${sample}/transfer`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['sample.transfer'])}`)
+        .send({ toLabUnitId: await f.labUnit(tenant) });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    ReceiveSampleAtUnitUseCase: async () => {
+      const { tenant, sample } = await f.sampleScenario();
+      const token = await tokenCom(tenant, ['sample.transfer']);
+      await request(app.getHttpServer())
+        .post(`/samples/${sample}/transfer`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ toLabUnitId: await f.labUnit(tenant) });
+      const resposta = await request(app.getHttpServer())
+        .post(`/samples/${sample}/receive-at-unit`)
+        .set('Authorization', `Bearer ${token}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    RejectSampleUseCase: async () => {
+      const { tenant, sample } = await f.sampleScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/samples/${sample}/reject`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['sample.reject'])}`)
+        .send({ reasonCode: 'HEMOLISE' });
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
+    DiscardSampleUseCase: async () => {
+      const { tenant, sample } = await f.sampleScenario();
+      const resposta = await request(app.getHttpServer())
+        .post(`/samples/${sample}/discard`)
+        .set('Authorization', `Bearer ${await tokenCom(tenant, ['sample.transfer'])}`);
+      return { tenant, requestId: String(resposta.headers['x-request-id']) };
+    },
     CreateSpeciesUseCase: async () => {
       const tenant = await f.tenant();
       const resposta = await request(app.getHttpServer())
